@@ -36,19 +36,16 @@ namespace ComputerShop.Forms
         private void BuildUI()
         {
             UiHelper.StyleForm(this, "Service", 1100, 760);
-            this.MinimumSize = new Size(900, 480);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
-            leftPanel.AutoScroll = true;
-            leftPanel.BackColor = UiHelper.PageBack;
 
             int y = 16;
-            customerCombo = AddCombo(leftPanel, "Customer", ref y);
-            deviceTextBox = AddTextBox(leftPanel, "Device name", 100, 28, ref y);
-            serialTextBox = AddTextBox(leftPanel, "Serial no", 50, 28, ref y);
-            faultTextBox = AddTextBox(leftPanel, "Fault description", 500, 60, ref y);
+            customerCombo = UiHelper.AddList(leftPanel, "Customer", ref y);
+            deviceTextBox = UiHelper.AddText(leftPanel, "Device name", 100, ref y);
+            serialTextBox = UiHelper.AddText(leftPanel, "Serial no", 50, ref y);
+            faultTextBox = UiHelper.AddText(leftPanel, "Fault description", 500, 60, ref y);
 
             warrantyCheckBox = new CheckBox();
             warrantyCheckBox.Text = "Under warranty";
@@ -58,22 +55,22 @@ namespace ComputerShop.Forms
             leftPanel.Controls.Add(warrantyCheckBox);
             y += 32;
 
-            feeUpDown = AddFeeBox(leftPanel, ref y);
-            statusCombo = AddStatusCombo(leftPanel, ref y);
-            receivedDatePicker = AddDatePicker(leftPanel, "Received date", ref y);
-            deliveryTextBox = AddReadOnlyBox(leftPanel, "Delivery date", ref y);
-            employeeTextBox = AddReadOnlyBox(leftPanel, "Employee", ref y);
+            feeUpDown = UiHelper.AddNumber(leftPanel, "Fee", 0, 99999999.99m, 2, ref y);
+            statusCombo = UiHelper.AddList(leftPanel, "Status", ref y, "Waiting", "In Progress", "Completed", "Delivered");
+            statusCombo.Enabled = false;
+            receivedDatePicker = UiHelper.AddDate(leftPanel, "Received date", "yyyy-MM-dd HH:mm", ref y);
+            deliveryTextBox = UiHelper.AddLocked(leftPanel, "Delivery date", ref y);
+            employeeTextBox = UiHelper.AddLocked(leftPanel, "Employee", ref y);
 
-            addButton = AddActionButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = AddActionButton(leftPanel, "Update", 178, y, UpdateButton_Click);
+            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
+            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
             y += 44;
-            deleteButton = AddActionButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
-            clearButton = AddActionButton(leftPanel, "Clear", 178, y, ClearButton_Click);
+            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            clearButton = UiHelper.AddButton(leftPanel, "Clear", 178, y, ClearButton_Click);
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
             rightPanel.Padding = new Padding(8, 12, 12, 12);
-            rightPanel.BackColor = UiHelper.PageBack;
 
             grid = UiHelper.CreateGrid();
             grid.CellClick += Grid_CellClick;
@@ -81,136 +78,7 @@ namespace ComputerShop.Forms
 
             this.Controls.Add(rightPanel);
             this.Controls.Add(leftPanel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Service"));
             this.Load += ServiceForm_Load;
-        }
-
-        private ComboBox AddCombo(Panel panel, string labelText, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            ComboBox box = new ComboBox();
-            box.DropDownStyle = ComboBoxStyle.DropDownList;
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private TextBox AddTextBox(Panel panel, string labelText, int maxLength, int height, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            TextBox box = new TextBox();
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.Height = height;
-            box.MaxLength = maxLength;
-            if (height > 28)
-            {
-                box.Multiline = true;
-                box.ScrollBars = ScrollBars.Vertical;
-            }
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += height + 10;
-            return box;
-        }
-
-        private TextBox AddReadOnlyBox(Panel panel, string labelText, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            TextBox box = new TextBox();
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.ReadOnly = true;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private NumericUpDown AddFeeBox(Panel panel, ref int y)
-        {
-            Label label = UiHelper.CreateLabel("Fee");
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            NumericUpDown box = new NumericUpDown();
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.Minimum = 0;
-            box.Maximum = 99999999.99m;
-            box.DecimalPlaces = 2;
-            box.Increment = 1;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private ComboBox AddStatusCombo(Panel panel, ref int y)
-        {
-            Label label = UiHelper.CreateLabel("Status");
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            ComboBox box = new ComboBox();
-            box.DropDownStyle = ComboBoxStyle.DropDownList;
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            box.Items.Add("Waiting");
-            box.Items.Add("In Progress");
-            box.Items.Add("Completed");
-            box.Items.Add("Delivered");
-            box.SelectedIndex = 0;
-            box.Enabled = false;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private DateTimePicker AddDatePicker(Panel panel, string labelText, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            DateTimePicker picker = new DateTimePicker();
-            picker.Location = new Point(16, y);
-            picker.Width = 330;
-            picker.Format = DateTimePickerFormat.Custom;
-            picker.CustomFormat = "yyyy-MM-dd HH:mm";
-            picker.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(picker);
-            y += 36;
-            return picker;
-        }
-
-        private Button AddActionButton(Panel panel, string text, int x, int y, EventHandler click)
-        {
-            Button button = UiHelper.CreateButton(text);
-            button.Location = new Point(x, y);
-            button.Width = 150;
-            button.Click += click;
-            panel.Controls.Add(button);
-            return button;
         }
 
         private void ServiceForm_Load(object sender, EventArgs e)
@@ -335,11 +203,8 @@ namespace ComputerShop.Forms
 
         private void AddButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Insert"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Insert"))
                 return;
-            }
 
             if (!TryReadInputs())
                 return;
@@ -363,17 +228,11 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Update"))
                 return;
-            }
 
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
+            if (!UiHelper.NeedRow(selectedId))
                 return;
-            }
 
             if (statusCombo.SelectedIndex < 0)
             {
@@ -411,11 +270,8 @@ namespace ComputerShop.Forms
 
         private void DeleteButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Delete"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Delete"))
                 return;
-            }
 
             if (selectedId == 0 || grid.SelectedRows.Count == 0)
             {

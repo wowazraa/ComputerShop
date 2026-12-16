@@ -37,36 +37,33 @@ namespace ComputerShop.Forms
         private void BuildUI()
         {
             UiHelper.StyleForm(this, "Sales", 1100, 700);
-            this.MinimumSize = new Size(900, 480);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
-            leftPanel.AutoScroll = true;
-            leftPanel.BackColor = UiHelper.PageBack;
 
             int y = 16;
-            customerCombo = AddCombo(leftPanel, "Customer", ref y);
-            productCombo = AddCombo(leftPanel, "Product", ref y);
+            customerCombo = UiHelper.AddList(leftPanel, "Customer", ref y);
+            productCombo = UiHelper.AddList(leftPanel, "Product", ref y);
             productCombo.SelectedIndexChanged += ProductCombo_SelectedIndexChanged;
-            stockTextBox = AddReadOnlyBox(leftPanel, "Stock", ref y);
-            unitPriceTextBox = AddReadOnlyBox(leftPanel, "Unit price", ref y);
-            quantityUpDown = AddQuantityBox(leftPanel, ref y);
+            stockTextBox = UiHelper.AddLocked(leftPanel, "Stock", ref y);
+            unitPriceTextBox = UiHelper.AddLocked(leftPanel, "Unit price", ref y);
+            quantityUpDown = UiHelper.AddNumber(leftPanel, "Quantity", 1, 1000000, 0, ref y);
+            quantityUpDown.Value = 1;
             quantityUpDown.ValueChanged += QuantityUpDown_ValueChanged;
-            totalTextBox = AddReadOnlyBox(leftPanel, "Total", ref y);
-            saleDatePicker = AddDatePicker(leftPanel, "Sale date", ref y);
-            employeeTextBox = AddReadOnlyBox(leftPanel, "Employee", ref y);
+            totalTextBox = UiHelper.AddLocked(leftPanel, "Total", ref y);
+            saleDatePicker = UiHelper.AddDate(leftPanel, "Sale date", "yyyy-MM-dd HH:mm", ref y);
+            employeeTextBox = UiHelper.AddLocked(leftPanel, "Employee", ref y);
 
-            addButton = AddActionButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = AddActionButton(leftPanel, "Update", 178, y, UpdateButton_Click);
+            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
+            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
             y += 44;
-            deleteButton = AddActionButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
-            clearButton = AddActionButton(leftPanel, "Clear", 178, y, ClearButton_Click);
+            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            clearButton = UiHelper.AddButton(leftPanel, "Clear", 178, y, ClearButton_Click);
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
             rightPanel.Padding = new Padding(8, 12, 12, 12);
-            rightPanel.BackColor = UiHelper.PageBack;
 
             grid = UiHelper.CreateGrid();
             grid.CellClick += Grid_CellClick;
@@ -74,90 +71,7 @@ namespace ComputerShop.Forms
 
             this.Controls.Add(rightPanel);
             this.Controls.Add(leftPanel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Sales"));
             this.Load += SalesForm_Load;
-        }
-
-        private ComboBox AddCombo(Panel panel, string labelText, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            ComboBox box = new ComboBox();
-            box.DropDownStyle = ComboBoxStyle.DropDownList;
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private TextBox AddReadOnlyBox(Panel panel, string labelText, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            TextBox box = new TextBox();
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.ReadOnly = true;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private NumericUpDown AddQuantityBox(Panel panel, ref int y)
-        {
-            Label label = UiHelper.CreateLabel("Quantity");
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            NumericUpDown box = new NumericUpDown();
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.Minimum = 1;
-            box.Maximum = 1000000;
-            box.DecimalPlaces = 0;
-            box.Value = 1;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private DateTimePicker AddDatePicker(Panel panel, string labelText, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            DateTimePicker picker = new DateTimePicker();
-            picker.Location = new Point(16, y);
-            picker.Width = 330;
-            picker.Format = DateTimePickerFormat.Custom;
-            picker.CustomFormat = "yyyy-MM-dd HH:mm";
-            picker.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(picker);
-            y += 36;
-            return picker;
-        }
-
-        private Button AddActionButton(Panel panel, string text, int x, int y, EventHandler click)
-        {
-            Button button = UiHelper.CreateButton(text);
-            button.Location = new Point(x, y);
-            button.Width = 150;
-            button.Click += click;
-            panel.Controls.Add(button);
-            return button;
         }
 
         private void SalesForm_Load(object sender, EventArgs e)
@@ -343,11 +257,8 @@ namespace ComputerShop.Forms
 
         private void AddButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Insert"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Insert"))
                 return;
-            }
 
             int customerId = SelectedComboId(customerCombo);
             int productId = SelectedComboId(productCombo);
@@ -397,17 +308,11 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Update"))
                 return;
-            }
 
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
+            if (!UiHelper.NeedRow(selectedId))
                 return;
-            }
 
             int customerId = SelectedComboId(customerCombo);
             int productId = SelectedComboId(productCombo);
@@ -458,17 +363,11 @@ namespace ComputerShop.Forms
 
         private void DeleteButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Delete"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Delete"))
                 return;
-            }
 
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
+            if (!UiHelper.NeedRow(selectedId))
                 return;
-            }
 
             if (grid.SelectedRows.Count == 0)
             {

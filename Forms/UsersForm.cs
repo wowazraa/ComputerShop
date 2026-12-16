@@ -37,25 +37,22 @@ namespace ComputerShop.Forms
         private void BuildUI()
         {
             UiHelper.StyleForm(this, "Users", 1040, 700);
-            this.MinimumSize = new Size(900, 520);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
-            leftPanel.AutoScroll = true;
-            leftPanel.BackColor = UiHelper.PageBack;
 
             int y = 16;
-            userNameTextBox = AddTextBox(leftPanel, "User name", 30, ref y);
-            passwordTextBox = AddTextBox(leftPanel, "Password", 50, ref y);
+            userNameTextBox = UiHelper.AddText(leftPanel, "User name", 30, ref y);
+            passwordTextBox = UiHelper.AddText(leftPanel, "Password", 50, ref y);
             passwordTextBox.UseSystemPasswordChar = true;
-            fullNameTextBox = AddTextBox(leftPanel, "Full name", 100, ref y);
+            fullNameTextBox = UiHelper.AddText(leftPanel, "Full name", 100, ref y);
 
-            readCheckBox = AddPermissionBox(leftPanel, "Read", 16, y);
-            insertCheckBox = AddPermissionBox(leftPanel, "Insert", 180, y);
+            readCheckBox = UiHelper.AddCheck(leftPanel, "Read", 16, y);
+            insertCheckBox = UiHelper.AddCheck(leftPanel, "Insert", 180, y);
             y += 32;
-            updateCheckBox = AddPermissionBox(leftPanel, "Update", 16, y);
-            deleteCheckBox = AddPermissionBox(leftPanel, "Delete", 180, y);
+            updateCheckBox = UiHelper.AddCheck(leftPanel, "Update", 16, y);
+            deleteCheckBox = UiHelper.AddCheck(leftPanel, "Delete", 180, y);
             y += 36;
 
             readCheckBox.CheckedChanged += ReadCheckBox_CheckedChanged;
@@ -63,29 +60,24 @@ namespace ComputerShop.Forms
             updateCheckBox.CheckedChanged += OtherPermissionCheckBox_CheckedChanged;
             deleteCheckBox.CheckedChanged += OtherPermissionCheckBox_CheckedChanged;
 
-            showInactiveCheckBox = new CheckBox();
-            showInactiveCheckBox.Text = "Show inactive";
-            showInactiveCheckBox.Location = new Point(16, y);
-            showInactiveCheckBox.AutoSize = true;
+            showInactiveCheckBox = UiHelper.AddCheck(leftPanel, "Show inactive", 16, y);
             showInactiveCheckBox.CheckedChanged += ShowInactiveCheckBox_CheckedChanged;
-            leftPanel.Controls.Add(showInactiveCheckBox);
             y += 36;
 
-            addButton = AddActionButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = AddActionButton(leftPanel, "Update", 178, y, UpdateButton_Click);
+            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
+            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
             y += 44;
-            deleteButton = AddActionButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
-            activateButton = AddActionButton(leftPanel, "Activate", 178, y, ActivateButton_Click);
+            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            activateButton = UiHelper.AddButton(leftPanel, "Activate", 178, y, ActivateButton_Click);
             y += 44;
-            clearButton = AddActionButton(leftPanel, "Clear", 16, y, ClearButton_Click);
+            clearButton = UiHelper.AddButton(leftPanel, "Clear", 16, y, ClearButton_Click);
             y += 44;
-            savePermissionsButton = AddActionButton(leftPanel, "Save Permissions", 16, y, SavePermissionsButton_Click);
+            savePermissionsButton = UiHelper.AddButton(leftPanel, "Save Permissions", 16, y, SavePermissionsButton_Click);
             savePermissionsButton.Width = 312;
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
             rightPanel.Padding = new Padding(8, 12, 12, 12);
-            rightPanel.BackColor = UiHelper.PageBack;
 
             grid = UiHelper.CreateGrid();
             grid.CellClick += Grid_CellClick;
@@ -93,45 +85,7 @@ namespace ComputerShop.Forms
 
             this.Controls.Add(rightPanel);
             this.Controls.Add(leftPanel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Users"));
             this.Load += UsersForm_Load;
-        }
-
-        private TextBox AddTextBox(Panel panel, string labelText, int maxLength, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            TextBox box = new TextBox();
-            box.Location = new Point(16, y);
-            box.Width = 330;
-            box.MaxLength = maxLength;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private CheckBox AddPermissionBox(Panel panel, string text, int x, int y)
-        {
-            CheckBox box = new CheckBox();
-            box.Text = text;
-            box.Location = new Point(x, y);
-            box.AutoSize = true;
-            panel.Controls.Add(box);
-            return box;
-        }
-
-        private Button AddActionButton(Panel panel, string text, int x, int y, EventHandler click)
-        {
-            Button button = UiHelper.CreateButton(text);
-            button.Location = new Point(x, y);
-            button.Width = 150;
-            button.Click += click;
-            panel.Controls.Add(button);
-            return button;
         }
 
         private void UsersForm_Load(object sender, EventArgs e)

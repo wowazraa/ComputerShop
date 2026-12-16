@@ -41,13 +41,10 @@ namespace ComputerShop.Forms
         private void BuildUI()
         {
             UiHelper.StyleForm(this, "Reports", 1100, 680);
-            this.MinimumSize = new Size(900, 520);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
-            leftPanel.AutoScroll = true;
-            leftPanel.BackColor = UiHelper.PageBack;
 
             Label reportLabel = UiHelper.CreateLabel("Report");
             reportLabel.Location = new Point(16, 16);
@@ -57,7 +54,6 @@ namespace ComputerShop.Forms
             reportCombo.DropDownStyle = ComboBoxStyle.DropDownList;
             reportCombo.Location = new Point(16, 38);
             reportCombo.Width = 330;
-            reportCombo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             reportCombo.Items.Add("Customer Search");
             reportCombo.Items.Add("Sales");
             reportCombo.Items.Add("Service");
@@ -123,14 +119,12 @@ namespace ComputerShop.Forms
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
             rightPanel.Padding = new Padding(8, 12, 12, 12);
-            rightPanel.BackColor = UiHelper.PageBack;
 
             grid = UiHelper.CreateGrid();
             rightPanel.Controls.Add(grid);
 
             this.Controls.Add(rightPanel);
             this.Controls.Add(leftPanel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Reports"));
             this.Load += ReportsForm_Load;
         }
 
@@ -259,11 +253,8 @@ namespace ComputerShop.Forms
 
         private void ShowButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Read"))
                 return;
-            }
 
             string report = SelectedReport();
             if (report == "")
@@ -321,11 +312,8 @@ namespace ComputerShop.Forms
 
         private void ExportButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Read"))
                 return;
-            }
 
             if (currentTable == null || currentTable.Rows.Count == 0)
             {
@@ -342,7 +330,7 @@ namespace ComputerShop.Forms
 
             try
             {
-                ExportToExcel(currentTable, currentTitle, dialog.FileName);
+                ExportToExcel(currentTable, dialog.FileName);
                 UiHelper.ShowInfo("Excel file saved.");
             }
             catch (Exception ex)
@@ -354,37 +342,21 @@ namespace ComputerShop.Forms
             }
         }
 
-        private void ExportToExcel(DataTable table, string title, string path)
+        private void ExportToExcel(DataTable table, string path)
         {
             using (XLWorkbook workbook = new XLWorkbook())
             {
-                IXLWorksheet sheet = workbook.Worksheets.Add(title);
+                IXLWorksheet sheet = workbook.Worksheets.Add("Report");
                 int columnCount = table.Columns.Count;
-                sheet.Range(1, 1, 1, columnCount).Merge();
-                sheet.Cell(1, 1).Value = title;
-                sheet.Cell(1, 1).Style.Font.Bold = true;
-                sheet.Cell(1, 1).Style.Font.FontSize = 16;
-
-                sheet.Range(2, 1, 2, columnCount).Merge();
-                sheet.Cell(2, 1).Value = "Report date: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-
-                int headerRow = 4;
                 for (int c = 0; c < columnCount; c++)
-                {
-                    IXLCell header = sheet.Cell(headerRow, c + 1);
-                    header.Value = table.Columns[c].ColumnName;
-                    header.Style.Font.Bold = true;
-                }
+                    sheet.Cell(1, c + 1).Value = table.Columns[c].ColumnName;
 
-                DataView view = table.DefaultView;
-                for (int r = 0; r < view.Count; r++)
+                for (int r = 0; r < table.Rows.Count; r++)
                 {
-                    DataRowView row = view[r];
                     for (int c = 0; c < columnCount; c++)
-                        SetCellValue(sheet.Cell(headerRow + 1 + r, c + 1), row[c]);
+                        SetCellValue(sheet.Cell(r + 2, c + 1), table.Rows[r][c]);
                 }
 
-                sheet.Columns(1, columnCount).AdjustToContents();
                 workbook.SaveAs(path);
             }
         }
@@ -392,44 +364,11 @@ namespace ComputerShop.Forms
         private void SetCellValue(IXLCell cell, object value)
         {
             if (value == null || value == DBNull.Value)
-            {
                 cell.Value = "";
-                return;
-            }
-
-            if (value is DateTime)
-            {
-                cell.Value = (DateTime)value;
-                cell.Style.DateFormat.Format = "yyyy-MM-dd HH:mm";
-                return;
-            }
-
-            if (value is decimal)
-            {
-                cell.Value = (decimal)value;
-                cell.Style.NumberFormat.Format = "#,##0.00";
-                return;
-            }
-
-            if (value is int)
-            {
-                cell.Value = (int)value;
-                return;
-            }
-
-            if (value is double)
-            {
-                cell.Value = (double)value;
-                return;
-            }
-
-            if (value is bool)
-            {
-                cell.Value = (bool)value;
-                return;
-            }
-
-            cell.Value = value.ToString();
+            else if (value is DateTime)
+                cell.Value = ((DateTime)value).ToString("yyyy-MM-dd HH:mm");
+            else
+                cell.Value = value.ToString();
         }
 
         private DataTable LoadReport(string report)

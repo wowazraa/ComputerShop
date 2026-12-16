@@ -28,7 +28,6 @@ namespace ComputerShop.Forms
 
             Panel content = new Panel();
             content.Dock = DockStyle.Fill;
-            content.BackColor = UiHelper.PageBack;
 
             Label userLabel = UiHelper.CreateLabel("User name");
             userLabel.Location = new Point(36, 24);
@@ -37,7 +36,6 @@ namespace ComputerShop.Forms
             userNameTextBox.Location = new Point(36, 48);
             userNameTextBox.Size = new Size(350, 28);
             userNameTextBox.MaxLength = 30;
-            userNameTextBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
 
             Label passwordLabel = UiHelper.CreateLabel("Password");
             passwordLabel.Location = new Point(36, 92);
@@ -47,7 +45,6 @@ namespace ComputerShop.Forms
             passwordTextBox.Size = new Size(350, 28);
             passwordTextBox.MaxLength = 50;
             passwordTextBox.PasswordChar = '*';
-            passwordTextBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
 
             loginButton = UiHelper.CreateButton("Log In");
             loginButton.Location = new Point(36, 164);
@@ -60,7 +57,6 @@ namespace ComputerShop.Forms
             content.Controls.Add(loginButton);
 
             this.Controls.Add(content);
-            this.Controls.Add(UiHelper.CreateTitleBar("Computer Shop"));
             this.AcceptButton = loginButton;
             this.Load += LoginForm_Load;
         }

@@ -19,18 +19,15 @@ namespace ComputerShop.Forms
         private void BuildUI()
         {
             UiHelper.StyleForm(this, "Deleted Records", 980, 520);
-            this.MinimumSize = new Size(760, 400);
 
             Panel panel = new Panel();
             panel.Dock = DockStyle.Fill;
             panel.Padding = new Padding(12);
-            panel.BackColor = UiHelper.PageBack;
 
             grid = UiHelper.CreateGrid();
             panel.Controls.Add(grid);
 
             this.Controls.Add(panel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Deleted Records"));
             this.Load += DeletedRecordsForm_Load;
         }
 

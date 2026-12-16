@@ -30,15 +30,10 @@ namespace ComputerShop.Forms
             fullNameLabel = new Label();
             fullNameLabel.Dock = DockStyle.Top;
             fullNameLabel.Height = 40;
-            fullNameLabel.TextAlign = ContentAlignment.MiddleLeft;
-            fullNameLabel.Padding = new Padding(16, 0, 0, 0);
-            fullNameLabel.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            fullNameLabel.BackColor = UiHelper.PageBack;
             fullNameLabel.Text = Session.FullName;
 
             TableLayoutPanel table = new TableLayoutPanel();
             table.Dock = DockStyle.Fill;
-            table.BackColor = UiHelper.PageBack;
             table.ColumnCount = 3;
             table.RowCount = 3;
             table.Padding = new Padding(16);
@@ -61,7 +56,6 @@ namespace ComputerShop.Forms
             Panel bottomPanel = new Panel();
             bottomPanel.Dock = DockStyle.Bottom;
             bottomPanel.Height = 64;
-            bottomPanel.BackColor = UiHelper.PageBack;
 
             Button logOutButton = UiHelper.CreateButton("Log Out");
             logOutButton.Location = new Point(24, 14);
@@ -71,7 +65,6 @@ namespace ComputerShop.Forms
             this.Controls.Add(table);
             this.Controls.Add(bottomPanel);
             this.Controls.Add(fullNameLabel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Main Menu"));
             this.Load += MainForm_Load;
         }
 
@@ -114,122 +107,62 @@ namespace ComputerShop.Forms
 
         private void CustomersButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (CustomersForm form = new CustomersForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.Can("Read"), new CustomersForm());
         }
 
         private void ProductsButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (ProductsForm form = new ProductsForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.Can("Read"), new ProductsForm());
         }
 
         private void SalesButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (SalesForm form = new SalesForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.Can("Read"), new SalesForm());
         }
 
         private void ServiceButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (ServiceForm form = new ServiceForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.Can("Read"), new ServiceForm());
         }
 
         private void ReportsButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (ReportsForm form = new ReportsForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.Can("Read"), new ReportsForm());
         }
 
         private void DeletedButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Delete"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (DeletedRecordsForm form = new DeletedRecordsForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.Can("Delete"), new DeletedRecordsForm());
         }
 
         private void DataButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Read"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            UiHelper.ShowInfo("This screen will be added in a later stage.");
+            OpenForm(Session.Can("Read"), new DataTransferForm());
         }
 
         private void UsersButton_Click(object sender, EventArgs e)
         {
-            if (!Session.IsAdmin)
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                return;
-            }
-
-            using (UsersForm form = new UsersForm())
-            {
-                form.ShowDialog(this);
-            }
+            OpenForm(Session.IsAdmin, new UsersForm());
         }
 
         private void BackupButton_Click(object sender, EventArgs e)
         {
-            if (!Session.IsAdmin)
+            OpenForm(Session.IsAdmin, new BackupForm());
+        }
+
+        private void OpenForm(bool allowed, Form form)
+        {
+            if (!allowed)
             {
                 UiHelper.ShowWarning("You do not have permission for this module.");
+                form.Dispose();
                 return;
             }
 
-            UiHelper.ShowInfo("This screen will be added in a later stage.");
+            using (form)
+            {
+                form.ShowDialog(this);
+            }
         }
 
         private void LogOutButton_Click(object sender, EventArgs e)

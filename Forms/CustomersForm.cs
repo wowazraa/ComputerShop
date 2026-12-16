@@ -32,42 +32,34 @@ namespace ComputerShop.Forms
         private void BuildUI()
         {
             UiHelper.StyleForm(this, "Customers", 1000, 640);
-            this.MinimumSize = new Size(860, 480);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 360;
-            leftPanel.AutoScroll = true;
-            leftPanel.BackColor = UiHelper.PageBack;
 
             int y = 16;
-            firstNameTextBox = AddTextBox(leftPanel, "First name", 50, ref y);
-            lastNameTextBox = AddTextBox(leftPanel, "Last name", 50, ref y);
-            phoneTextBox = AddTextBox(leftPanel, "Phone", 11, ref y);
-            emailTextBox = AddTextBox(leftPanel, "Email", 100, ref y);
-            cityTextBox = AddTextBox(leftPanel, "City", 50, ref y);
+            firstNameTextBox = UiHelper.AddText(leftPanel, "First name", 50, ref y);
+            lastNameTextBox = UiHelper.AddText(leftPanel, "Last name", 50, ref y);
+            phoneTextBox = UiHelper.AddText(leftPanel, "Phone", 11, ref y);
+            emailTextBox = UiHelper.AddText(leftPanel, "Email", 100, ref y);
+            cityTextBox = UiHelper.AddText(leftPanel, "City", 50, ref y);
 
-            showInactiveCheckBox = new CheckBox();
-            showInactiveCheckBox.Text = "Show inactive";
-            showInactiveCheckBox.Location = new Point(16, y);
-            showInactiveCheckBox.AutoSize = true;
+            showInactiveCheckBox = UiHelper.AddCheck(leftPanel, "Show inactive", 16, y);
             showInactiveCheckBox.CheckedChanged += ShowInactiveCheckBox_CheckedChanged;
-            leftPanel.Controls.Add(showInactiveCheckBox);
             y += 36;
 
-            addButton = AddActionButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = AddActionButton(leftPanel, "Update", 178, y, UpdateButton_Click);
+            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
+            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
             y += 44;
-            deleteButton = AddActionButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
-            clearButton = AddActionButton(leftPanel, "Clear", 178, y, ClearButton_Click);
+            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            clearButton = UiHelper.AddButton(leftPanel, "Clear", 178, y, ClearButton_Click);
             y += 44;
-            activateButton = AddActionButton(leftPanel, "Activate", 16, y, ActivateButton_Click);
+            activateButton = UiHelper.AddButton(leftPanel, "Activate", 16, y, ActivateButton_Click);
             activateButton.Width = 312;
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
             rightPanel.Padding = new Padding(8, 12, 12, 12);
-            rightPanel.BackColor = UiHelper.PageBack;
 
             grid = UiHelper.CreateGrid();
             grid.CellClick += Grid_CellClick;
@@ -75,35 +67,7 @@ namespace ComputerShop.Forms
 
             this.Controls.Add(rightPanel);
             this.Controls.Add(leftPanel);
-            this.Controls.Add(UiHelper.CreateTitleBar("Customers"));
             this.Load += CustomersForm_Load;
-        }
-
-        private TextBox AddTextBox(Panel panel, string labelText, int maxLength, ref int y)
-        {
-            Label label = UiHelper.CreateLabel(labelText);
-            label.Location = new Point(16, y);
-            panel.Controls.Add(label);
-            y += 22;
-
-            TextBox box = new TextBox();
-            box.Location = new Point(16, y);
-            box.Width = 320;
-            box.MaxLength = maxLength;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
-        private Button AddActionButton(Panel panel, string text, int x, int y, EventHandler click)
-        {
-            Button button = UiHelper.CreateButton(text);
-            button.Location = new Point(x, y);
-            button.Width = 150;
-            button.Click += click;
-            panel.Controls.Add(button);
-            return button;
         }
 
         private void CustomersForm_Load(object sender, EventArgs e)
@@ -138,11 +102,7 @@ namespace ComputerShop.Forms
                 "FROM dbo.Customers WHERE IsActive = @IsActive " +
                 "ORDER BY LastName, FirstName",
                 activeParameter);
-
-            grid.DataSource = table;
-            UiHelper.HideColumns(grid, "CustomerID", "IsActive");
-            grid.ClearSelection();
-            grid.CurrentCell = null;
+            UiHelper.FillGrid(grid, table, "CustomerID", "IsActive");
             selectedId = 0;
         }
 
@@ -183,11 +143,8 @@ namespace ComputerShop.Forms
 
         private void AddButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Insert"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Insert"))
                 return;
-            }
 
             if (!TryReadInputs())
                 return;
@@ -213,19 +170,7 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
-
-            if (!TryReadInputs())
+            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId) || !TryReadInputs())
                 return;
 
             try
@@ -246,7 +191,9 @@ namespace ComputerShop.Forms
                 UiHelper.ShowInfo("Customer updated.");
                 int keepId = selectedId;
                 LoadGrid();
-                SelectRow(keepId);
+                DataGridViewRow row = UiHelper.FindRow(grid, "CustomerID", keepId);
+                if (row != null)
+                    FillFromRow(row);
             }
             catch (Exception ex)
             {
@@ -256,17 +203,8 @@ namespace ComputerShop.Forms
 
         private void DeleteButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Delete"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Delete") || !UiHelper.NeedRow(selectedId))
                 return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
 
             if (!SelectedIsActive())
             {
@@ -296,17 +234,8 @@ namespace ComputerShop.Forms
 
         private void ActivateButton_Click(object sender, EventArgs e)
         {
-            if (!Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId))
                 return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
 
             if (SelectedIsActive())
             {
@@ -394,30 +323,6 @@ namespace ComputerShop.Forms
             SqlParameter city = new SqlParameter("@City", SqlDbType.NVarChar, 50);
             city.Value = cityTextBox.Text == "" ? (object)DBNull.Value : cityTextBox.Text;
             return new SqlParameter[] { firstName, lastName, phone, email, city };
-        }
-
-        private void SelectRow(int customerId)
-        {
-            for (int i = 0; i < grid.Rows.Count; i++)
-            {
-                DataRowView view = grid.Rows[i].DataBoundItem as DataRowView;
-                if (view == null)
-                    continue;
-                if (Convert.ToInt32(view["CustomerID"]) != customerId)
-                    continue;
-
-                grid.Rows[i].Selected = true;
-                for (int c = 0; c < grid.Columns.Count; c++)
-                {
-                    if (grid.Columns[c].Visible)
-                    {
-                        grid.CurrentCell = grid.Rows[i].Cells[c];
-                        break;
-                    }
-                }
-                FillFromRow(grid.Rows[i]);
-                return;
-            }
         }
 
         private bool SelectedIsActive()
