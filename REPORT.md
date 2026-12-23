@@ -296,7 +296,7 @@ Restore clears the connection pools, connects to `master`, sets the database to 
 
 ## 16. Work division
 
-The four members share the project. Each member can still explain the whole application and the database.
+The four members share the project. Each member can still explain the whole application and the database. One member prepares the full report alone.
 
 | Member | Work |
 | --- | --- |
@@ -304,3 +304,4 @@ The four members share the project. Each member can still explain the whole appl
 | Member 2 | `Sales`, `ServiceRecords`, the three triggers, Sales, Service, seed sales and service rows |
 | Member 3 | The four procedures, five reports, Excel export, `DeletedRecords`, authorization |
 | Member 4 | CSV import and export, Backup and Restore, setup notes, sample data file |
+| One member | The full written report, including the ER diagram and screenshots |
