@@ -158,7 +158,7 @@ Primary keys are underlined. Foreign keys are marked FK.
 
 **Third normal form.** A column depends on the key, not on another non-key column. The city belongs to the customer, so it stays in `Customers`. The product name and the catalog price belong to the product, so they stay in `Products`.
 
-`Sales.UnitPrice` is still stored on the sale. When a sale is added or updated, the program writes the current `Products.UnitPrice`. If the shop changes the catalog price later, an old sale keeps the price that was stored on it until that sale is updated. That value is a fact about the sale, so it does not break third normal form. The sales grid and the sales report multiply `Quantity` by `UnitPrice`. There is no `TotalPrice` column to keep in step with those two numbers.
+`Sales.UnitPrice` is still stored on the sale. When a sale is added, the program writes the current `Products.UnitPrice`. When a sale is updated and the product stays the same, the old sale price stays. If the product changes, the program writes the new product's current price. If the shop changes the catalog price later, an old sale keeps the price that was stored on it. That value is a fact about the sale, so it does not break third normal form. The sales grid and the sales report multiply `Quantity` by `UnitPrice`. There is no `TotalPrice` column to keep in step with those two numbers.
 
 ## 7. Tables
 
@@ -182,8 +182,9 @@ Primary keys are underlined. Foreign keys are marked FK.
 - Customer first name and last name cannot be empty. Product name and brand cannot be empty. Device name and fault text cannot be empty.
 - If a user is not allowed to read, that user also cannot insert, update, or delete.
 - If `IsAdmin` is 1, all four permission bits are 1.
-- `Customers.Phone` is unique. The table requires 11 characters and a leading 0. The customer screen and the CSV import also require 11 digits.
-- Email and city may be null.
+- `Customers.Phone` is unique. It must be 11 digits and start with 0.
+- Email may be null. If it is filled in, it must contain `@` and a dot after `@`.
+- City may be null.
 - `Products` cannot repeat the same brand and product name. `UnitPrice` is greater than 0. `Stock` is 0 or more.
 - `Sales.Quantity` is greater than 0. `Sales.UnitPrice` is greater than 0.
 - `ServiceRecords.ServiceFee` is 0 or more. If the job is under warranty, the fee is 0.
@@ -203,13 +204,11 @@ The unique phone, the unique user name, and the unique brand plus product name a
 
 ## 10. Triggers
 
-The forms save one sale or one service job at a time. Each trigger reads that one row from `inserted` or `deleted`.
+`trg_Sales_Stock` runs after a sale is inserted or updated. On an update it first adds the old quantities back to the old products. Then it subtracts the new quantities from the new products. The quantities are summed by `ProductID`, so one command can change more than one sale. A new sale only does the second step, because there is no old row. Changing the quantity or the product is handled by those two steps. `Stock` cannot go below 0 because of the check constraint. If a sale would make the stock negative, SQL Server rejects the save.
 
-`trg_Sales_Stock` is a `FOR INSERT, UPDATE` trigger. On insert it subtracts the new quantity from the product stock. On update it first adds the old quantity back to the old product, then subtracts the new quantity from the new product. `Stock` cannot go below 0 because of the check constraint. If a sale would make the stock negative, SQL Server rejects the save.
+`trg_Sales_Delete` runs instead of a delete on `Sales`. It adds the sold quantities back to the products, then deletes the sales. The quantities are summed by `ProductID`. It does not write the archive row.
 
-`trg_Sales_Delete` is an `INSTEAD OF DELETE` trigger. It adds the sold quantity back to the product, then deletes the sale. It does not write the archive row.
-
-`trg_Service_Status` is a `FOR UPDATE` trigger. If the status really changed and the new status is Delivered, it sets `DeliveryDate` to `GETDATE()`. If the status changed to anything else, it sets `DeliveryDate` to null. The service screen never writes `DeliveryDate`.
+`trg_Service_Status` runs after an update of `ServiceRecords`. If the status really changed and the new status is Delivered, it sets `DeliveryDate` to `GETDATE()`. If the status changed to anything else, it sets `DeliveryDate` to null. The service screen never writes `DeliveryDate`.
 
 ## 11. Procedures and the reports
 
@@ -288,7 +287,7 @@ Restore clears the connection pools, connects to `master`, sets the database to 
 1. Install SQL Server with the default instance `MSSQLSERVER`, and install SQL Server Management Studio.
 2. If `ComputerShopDB` already exists, drop it first. `01_setup.sql` creates a new database.
 3. Open `Database/01_setup.sql` and execute it. This creates `ComputerShopDB`, the six tables, the indexes, the three triggers, and the four procedures. It also sets the recovery model to SIMPLE.
-4. Open `Database/02_seed.sql` as UTF-8 and execute it. Customer and product ids follow the insert order. Admin is user 1 and staff is user 2. Sales are inserted one by one so the stock trigger updates every row. This adds `Admin` / `Admin123!`, `staff` / `1234`, 8 customers, 10 products, 8 sales, and 6 service records.
+4. Open `Database/02_seed.sql` as UTF-8 and execute it. Customer and product ids follow the insert order. Admin is user 1 and staff is user 2. This adds `Admin` / `Admin123!`, `staff` / `1234`, 8 customers, 10 products, 8 sales, and 6 service records. The sale inserts reduce stock through the trigger.
 5. Open `ComputerShop.sln` in Visual Studio.
 6. The project targets .NET Framework 4.8. The connection string is in `App.config`: `Server=localhost;Database=ComputerShopDB;Integrated Security=True;TrustServerCertificate=True`.
 7. Press F5.

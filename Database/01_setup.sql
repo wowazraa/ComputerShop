@@ -24,8 +24,9 @@ CREATE TABLE dbo.Customers (
   CustomerID INT IDENTITY(1,1) PRIMARY KEY,
   FirstName NVARCHAR(50) NOT NULL CHECK (LEN(FirstName) >= 1),
   LastName NVARCHAR(50) NOT NULL CHECK (LEN(LastName) >= 1),
-  Phone VARCHAR(11) NOT NULL UNIQUE CHECK (LEN(Phone) = 11 AND LEFT(Phone, 1) = '0'),
-  Email NVARCHAR(100) NULL,
+  Phone VARCHAR(11) NOT NULL UNIQUE
+    CHECK (Phone LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
+  Email NVARCHAR(100) NULL CHECK (Email IS NULL OR Email LIKE N'%_@_%._%'),
   City NVARCHAR(50) NULL
 );
 
@@ -85,37 +86,37 @@ CREATE INDEX IX_Service_Status ON dbo.ServiceRecords(Status);
 CREATE INDEX IX_Service_CustomerID ON dbo.ServiceRecords(CustomerID);
 GO
 
--- After a sale is added or changed, update stock.
--- The form saves one sale at a time.
+-- After a sale is added or changed, update stock for every affected product.
 CREATE TRIGGER dbo.trg_Sales_Stock ON dbo.Sales
 FOR INSERT, UPDATE
 AS
 BEGIN
-  DECLARE @OldProductID INT, @OldQty INT;
-  DECLARE @NewProductID INT, @NewQty INT;
+  SET NOCOUNT ON;
+  DECLARE @Diff TABLE (ProductID INT PRIMARY KEY, Net INT);
+  INSERT INTO @Diff
+  SELECT ProductID, SUM(Qty) FROM (
+    SELECT ProductID, Quantity AS Qty FROM inserted
+    UNION ALL
+    SELECT ProductID, -Quantity FROM deleted
+  ) x GROUP BY ProductID;
 
-  SELECT @OldProductID = ProductID, @OldQty = Quantity FROM deleted;
-  SELECT @NewProductID = ProductID, @NewQty = Quantity FROM inserted;
-
-  -- On update, give the old quantity back. On insert, deleted is empty.
-  IF @OldProductID IS NOT NULL
-    UPDATE dbo.Products SET Stock = Stock + @OldQty WHERE ProductID = @OldProductID;
-
-  UPDATE dbo.Products SET Stock = Stock - @NewQty WHERE ProductID = @NewProductID;
+  UPDATE p SET p.Stock = p.Stock - d.Net
+  FROM dbo.Products p JOIN @Diff d ON d.ProductID = p.ProductID;
 END
 GO
 
--- Return stock, then delete the sale.
+-- Return stock for every deleted sale, then delete those sales.
 CREATE TRIGGER dbo.trg_Sales_Delete ON dbo.Sales
 INSTEAD OF DELETE
 AS
 BEGIN
-  DECLARE @ProductID INT, @Qty INT, @SaleID INT;
+  SET NOCOUNT ON;
+  UPDATE p SET p.Stock = p.Stock + d.Qty
+  FROM dbo.Products p
+  JOIN (SELECT ProductID, SUM(Quantity) AS Qty FROM deleted GROUP BY ProductID) d
+    ON d.ProductID = p.ProductID;
 
-  SELECT @SaleID = SaleID, @ProductID = ProductID, @Qty = Quantity FROM deleted;
-
-  UPDATE dbo.Products SET Stock = Stock + @Qty WHERE ProductID = @ProductID;
-  DELETE FROM dbo.Sales WHERE SaleID = @SaleID;
+  DELETE s FROM dbo.Sales s JOIN deleted d ON d.SaleID = s.SaleID;
 END
 GO
 
@@ -124,18 +125,13 @@ CREATE TRIGGER dbo.trg_Service_Status ON dbo.ServiceRecords
 FOR UPDATE
 AS
 BEGIN
-  DECLARE @ServiceID INT, @NewStatus NVARCHAR(20), @OldStatus NVARCHAR(20);
-
-  SELECT @ServiceID = ServiceID, @NewStatus = Status FROM inserted;
-  SELECT @OldStatus = Status FROM deleted;
-
-  IF @NewStatus <> @OldStatus
-  BEGIN
-    IF @NewStatus = N'Delivered'
-      UPDATE dbo.ServiceRecords SET DeliveryDate = GETDATE() WHERE ServiceID = @ServiceID;
-    ELSE
-      UPDATE dbo.ServiceRecords SET DeliveryDate = NULL WHERE ServiceID = @ServiceID;
-  END
+  SET NOCOUNT ON;
+  UPDATE s SET s.DeliveryDate =
+    CASE WHEN i.Status = N'Delivered' THEN GETDATE() ELSE NULL END
+  FROM dbo.ServiceRecords s
+  JOIN inserted i ON i.ServiceID = s.ServiceID
+  JOIN deleted d ON d.ServiceID = s.ServiceID
+  WHERE i.Status <> d.Status;
 END
 GO
 

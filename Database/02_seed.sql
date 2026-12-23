@@ -36,7 +36,7 @@ INSERT INTO dbo.Products (ProductName, Category, Brand, UnitPrice, Stock) VALUES
 GO
 
 -- Admin = 1, staff = 2. Customer and product IDs follow the insert order above.
--- Sales are inserted one by one so the stock trigger updates every row.
+-- Sales are inserted one by one. The stock trigger also supports a multi-row insert.
 INSERT INTO dbo.Sales (CustomerID, ProductID, UserID, Quantity, UnitPrice, SaleDate)
 VALUES (1, 1, 2, 1, 18500.00, '2026-06-12 10:30:00');
 INSERT INTO dbo.Sales (CustomerID, ProductID, UserID, Quantity, UnitPrice, SaleDate)

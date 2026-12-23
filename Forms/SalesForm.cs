@@ -228,11 +228,13 @@ namespace ComputerShop.Forms
 
             try
             {
-                // Price is taken again from Products. The stock trigger updates Stock.
+                // Keep the original sale price if the product did not change.
+                // If the product changed, take the current price from Products.
                 Db.Execute(
                     "UPDATE dbo.Sales SET CustomerID = @CustomerID, ProductID = @ProductID, " +
                     "Quantity = @Quantity, " +
-                    "UnitPrice = (SELECT UnitPrice FROM dbo.Products WHERE ProductID = @ProductID) " +
+                    "UnitPrice = CASE WHEN ProductID = @ProductID THEN UnitPrice " +
+                    "ELSE (SELECT UnitPrice FROM dbo.Products WHERE ProductID = @ProductID) END " +
                     "WHERE SaleID = @SaleID",
                     Db.P("@CustomerID", Convert.ToInt32(customerCombo.SelectedValue)),
                     Db.P("@ProductID", Convert.ToInt32(productCombo.SelectedValue)),
