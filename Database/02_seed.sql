@@ -21,17 +21,17 @@ INSERT INTO dbo.Customers (FirstName, LastName, Phone, Email, City) VALUES
 (N'Elif',   N'Aydın',  N'05398880008', N'elif.aydin@mail.com',   N'Trabzon');
 GO
 
-INSERT INTO dbo.Products (ProductName, Category, Brand, UnitPrice, Stock, WarrantyMonths) VALUES
-(N'OptiPlex 7090',    N'Desktop',    N'Dell',     18500.00, 15, 36),
-(N'ROG Strix GT15',   N'Desktop',    N'Asus',     32000.00,  8, 24),
-(N'ThinkPad E14',     N'Laptop',     N'Lenovo',   24500.00, 10, 24),
-(N'Pavilion 15',      N'Laptop',     N'HP',       17900.00,  5, 12),
-(N'16GB DDR4 RAM',    N'Component',  N'Kingston',  1350.00, 25, 36),
-(N'970 EVO 1TB',      N'Component',  N'Samsung',   2890.00, 18, 36),
-(N'M185 Mouse',       N'Peripheral', N'Logitech',   399.00, 40, 24),
-(N'K380 Keyboard',    N'Peripheral', N'Logitech',   890.00,  3, 12),
-(N'24MP60G Monitor',  N'Peripheral', N'LG',        4590.00, 12, 24),
-(N'GeForce GTX 1650', N'Component',  N'MSI',       8750.00,  2, 24);
+INSERT INTO dbo.Products (ProductName, Category, Brand, UnitPrice, Stock) VALUES
+(N'OptiPlex 7090',    N'Desktop',    N'Dell',     18500.00, 15),
+(N'ROG Strix GT15',   N'Desktop',    N'Asus',     32000.00,  8),
+(N'ThinkPad E14',     N'Laptop',     N'Lenovo',   24500.00, 10),
+(N'Pavilion 15',      N'Laptop',     N'HP',       17900.00,  5),
+(N'16GB DDR4 RAM',    N'Component',  N'Kingston',  1350.00, 25),
+(N'970 EVO 1TB',      N'Component',  N'Samsung',   2890.00, 18),
+(N'M185 Mouse',       N'Peripheral', N'Logitech',   399.00, 40),
+(N'K380 Keyboard',    N'Peripheral', N'Logitech',   890.00,  3),
+(N'24MP60G Monitor',  N'Peripheral', N'LG',        4590.00, 12),
+(N'GeForce GTX 1650', N'Component',  N'MSI',       8750.00,  2);
 GO
 
 INSERT INTO dbo.Sales (CustomerID, ProductID, UserID, Quantity, UnitPrice, SaleDate)

@@ -2,7 +2,6 @@ using System;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
-using System.IO;
 using System.Windows.Forms;
 using ClosedXML.Excel;
 using ComputerShop.Data;
@@ -13,25 +12,15 @@ namespace ComputerShop.Forms
     public class ReportsForm : Form
     {
         private ComboBox reportCombo;
-        private Label firstNameLabel;
         private TextBox firstNameTextBox;
-        private Label lastNameLabel;
         private TextBox lastNameTextBox;
-        private Label startLabel;
         private DateTimePicker startDatePicker;
-        private Label endLabel;
         private DateTimePicker endDatePicker;
-        private Label statusLabel;
         private ComboBox statusCombo;
-        private Label stockLabel;
         private NumericUpDown stockUpDown;
-        private Button showButton;
-        private Button clearButton;
-        private Button exportButton;
         private DataGridView grid;
         private DataTable currentTable;
         private string currentTitle;
-        private bool loading;
 
         public ReportsForm()
         {
@@ -40,81 +29,34 @@ namespace ComputerShop.Forms
 
         private void BuildUI()
         {
-            UiHelper.StyleForm(this, "Reports", 1100, 680);
+            UiHelper.StyleForm(this, "Reports", 1100, 700);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
 
-            Label reportLabel = UiHelper.CreateLabel("Report");
-            reportLabel.Location = new Point(16, 16);
-            leftPanel.Controls.Add(reportLabel);
+            int y = 16;
+            reportCombo = UiHelper.AddList(leftPanel, "Report", ref y,
+                "Customer Search", "Sales", "Service", "Low Stock", "Sales Summary");
+            firstNameTextBox = UiHelper.AddText(leftPanel, "First name", 50, ref y);
+            lastNameTextBox = UiHelper.AddText(leftPanel, "Last name", 50, ref y);
+            startDatePicker = UiHelper.AddDate(leftPanel, "Start date", ref y);
+            endDatePicker = UiHelper.AddDate(leftPanel, "End date", ref y);
+            statusCombo = UiHelper.AddList(leftPanel, "Status", ref y,
+                "All", "Waiting", "In Progress", "Completed", "Delivered");
+            stockUpDown = UiHelper.AddNumber(leftPanel, "Stock limit", 0, 1000000, 0, ref y);
 
-            reportCombo = new ComboBox();
-            reportCombo.DropDownStyle = ComboBoxStyle.DropDownList;
-            reportCombo.Location = new Point(16, 38);
-            reportCombo.Width = 330;
-            reportCombo.Items.Add("Customer Search");
-            reportCombo.Items.Add("Sales");
-            reportCombo.Items.Add("Service");
-            reportCombo.Items.Add("Low Stock");
-            reportCombo.Items.Add("Sales Summary");
-            reportCombo.SelectedIndex = 0;
-            leftPanel.Controls.Add(reportCombo);
-
-            firstNameLabel = UiHelper.CreateLabel("First name");
-            firstNameTextBox = CreateTextBox(50);
-            lastNameLabel = UiHelper.CreateLabel("Last name");
-            lastNameTextBox = CreateTextBox(50);
-            startLabel = UiHelper.CreateLabel("Start date");
-            startDatePicker = CreateDatePicker();
-            endLabel = UiHelper.CreateLabel("End date");
-            endDatePicker = CreateDatePicker();
-            statusLabel = UiHelper.CreateLabel("Status");
-            statusCombo = CreateStatusCombo();
-            stockLabel = UiHelper.CreateLabel("Stock limit");
-            stockUpDown = CreateStockBox();
-
-            leftPanel.Controls.Add(firstNameLabel);
-            leftPanel.Controls.Add(firstNameTextBox);
-            leftPanel.Controls.Add(lastNameLabel);
-            leftPanel.Controls.Add(lastNameTextBox);
-            leftPanel.Controls.Add(startLabel);
-            leftPanel.Controls.Add(startDatePicker);
-            leftPanel.Controls.Add(endLabel);
-            leftPanel.Controls.Add(endDatePicker);
-            leftPanel.Controls.Add(statusLabel);
-            leftPanel.Controls.Add(statusCombo);
-            leftPanel.Controls.Add(stockLabel);
-            leftPanel.Controls.Add(stockUpDown);
-
-            showButton = UiHelper.CreateButton("Show");
-            showButton.Width = 150;
-            showButton.Click += ShowButton_Click;
-            clearButton = UiHelper.CreateButton("Clear");
-            clearButton.Width = 150;
-            clearButton.Click += ClearButton_Click;
-            exportButton = UiHelper.CreateButton("Export to Excel");
-            exportButton.Width = 312;
-            exportButton.Click += ExportButton_Click;
-            leftPanel.Controls.Add(showButton);
-            leftPanel.Controls.Add(clearButton);
-            leftPanel.Controls.Add(exportButton);
-
-            loading = true;
-            startDatePicker.Value = YearStart();
+            startDatePicker.Value = new DateTime(DateTime.Today.Year, 1, 1);
             endDatePicker.Value = DateTime.Today;
             stockUpDown.Value = 5;
-            ArrangeFilters();
-            loading = false;
 
-            reportCombo.SelectedIndexChanged += ReportCombo_SelectedIndexChanged;
-            firstNameTextBox.TextChanged += FilterChanged;
-            lastNameTextBox.TextChanged += FilterChanged;
-            startDatePicker.ValueChanged += FilterChanged;
-            endDatePicker.ValueChanged += FilterChanged;
-            statusCombo.SelectedIndexChanged += FilterChanged;
-            stockUpDown.ValueChanged += FilterChanged;
+            Button showButton = UiHelper.AddButton(leftPanel, "Show", 16, y, ShowButton_Click);
+            y += 44;
+            Button exportButton = UiHelper.CreateButton("Export to Excel");
+            exportButton.Width = 312;
+            exportButton.Location = new Point(16, y);
+            exportButton.Click += ExportButton_Click;
+            leftPanel.Controls.Add(exportButton);
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
@@ -125,130 +67,6 @@ namespace ComputerShop.Forms
 
             this.Controls.Add(rightPanel);
             this.Controls.Add(leftPanel);
-            this.Load += ReportsForm_Load;
-        }
-
-        private TextBox CreateTextBox(int maxLength)
-        {
-            TextBox box = new TextBox();
-            box.Width = 330;
-            box.MaxLength = maxLength;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            return box;
-        }
-
-        private DateTimePicker CreateDatePicker()
-        {
-            DateTimePicker picker = new DateTimePicker();
-            picker.Width = 330;
-            picker.Format = DateTimePickerFormat.Custom;
-            picker.CustomFormat = "yyyy-MM-dd";
-            picker.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            return picker;
-        }
-
-        private ComboBox CreateStatusCombo()
-        {
-            ComboBox box = new ComboBox();
-            box.DropDownStyle = ComboBoxStyle.DropDownList;
-            box.Width = 330;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            box.Items.Add("All");
-            box.Items.Add("Waiting");
-            box.Items.Add("In Progress");
-            box.Items.Add("Completed");
-            box.Items.Add("Delivered");
-            box.SelectedIndex = 0;
-            return box;
-        }
-
-        private NumericUpDown CreateStockBox()
-        {
-            NumericUpDown box = new NumericUpDown();
-            box.Width = 330;
-            box.Minimum = 0;
-            box.Maximum = 1000000;
-            box.DecimalPlaces = 0;
-            box.Value = 5;
-            box.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            return box;
-        }
-
-        private void ReportsForm_Load(object sender, EventArgs e)
-        {
-            try
-            {
-                Session.LoadPermissions();
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
-        }
-
-        private void ReportCombo_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            ArrangeFilters();
-            ClearResults();
-        }
-
-        private void FilterChanged(object sender, EventArgs e)
-        {
-            if (loading)
-                return;
-            ClearResults();
-        }
-
-        private void ArrangeFilters()
-        {
-            string report = SelectedReport();
-            bool names = report == "Customer Search" || report == "Sales" || report == "Service";
-            bool dates = report == "Sales" || report == "Sales Summary";
-            bool status = report == "Service";
-            bool stock = report == "Low Stock";
-
-            firstNameLabel.Visible = names;
-            firstNameTextBox.Visible = names;
-            lastNameLabel.Visible = names;
-            lastNameTextBox.Visible = names;
-            startLabel.Visible = dates;
-            startDatePicker.Visible = dates;
-            endLabel.Visible = dates;
-            endDatePicker.Visible = dates;
-            statusLabel.Visible = status;
-            statusCombo.Visible = status;
-            stockLabel.Visible = stock;
-            stockUpDown.Visible = stock;
-
-            int y = 96;
-            if (names)
-            {
-                Place(firstNameLabel, firstNameTextBox, ref y);
-                Place(lastNameLabel, lastNameTextBox, ref y);
-            }
-            if (dates)
-            {
-                Place(startLabel, startDatePicker, ref y);
-                Place(endLabel, endDatePicker, ref y);
-            }
-            if (status)
-                Place(statusLabel, statusCombo, ref y);
-            if (stock)
-                Place(stockLabel, stockUpDown, ref y);
-
-            y += 8;
-            showButton.Location = new Point(16, y);
-            clearButton.Location = new Point(178, y);
-            y += 44;
-            exportButton.Location = new Point(16, y);
-        }
-
-        private void Place(Label label, Control input, ref int y)
-        {
-            label.Location = new Point(16, y);
-            y += 22;
-            input.Location = new Point(16, y);
-            y += 36;
         }
 
         private void ShowButton_Click(object sender, EventArgs e)
@@ -256,36 +74,11 @@ namespace ComputerShop.Forms
             if (!UiHelper.Allow("Read"))
                 return;
 
-            string report = SelectedReport();
-            if (report == "")
-            {
-                UiHelper.ShowWarning("Select a report.");
-                return;
-            }
-
-            if (UsesDates(report) && startDatePicker.Value.Date > endDatePicker.Value.Date)
-            {
-                ClearResults();
-                UiHelper.ShowWarning("The start date is after the end date.");
-                return;
-            }
-
             try
             {
+                string report = reportCombo.SelectedItem.ToString();
                 DataTable table = LoadReport(report);
                 grid.DataSource = table;
-                grid.ClearSelection();
-                if (grid.Rows.Count > 0)
-                    grid.CurrentCell = null;
-
-                if (table.Rows.Count == 0)
-                {
-                    currentTable = null;
-                    currentTitle = "";
-                    UiHelper.ShowWarning("No records found.");
-                    return;
-                }
-
                 currentTable = table;
                 currentTitle = report;
             }
@@ -297,25 +90,12 @@ namespace ComputerShop.Forms
             }
         }
 
-        private void ClearButton_Click(object sender, EventArgs e)
-        {
-            loading = true;
-            firstNameTextBox.Clear();
-            lastNameTextBox.Clear();
-            startDatePicker.Value = YearStart();
-            endDatePicker.Value = DateTime.Today;
-            statusCombo.SelectedIndex = 0;
-            stockUpDown.Value = 5;
-            loading = false;
-            ClearResults();
-        }
-
         private void ExportButton_Click(object sender, EventArgs e)
         {
             if (!UiHelper.Allow("Read"))
                 return;
 
-            if (currentTable == null || currentTable.Rows.Count == 0)
+            if (currentTable == null)
             {
                 UiHelper.ShowWarning("Show a report first.");
                 return;
@@ -324,126 +104,94 @@ namespace ComputerShop.Forms
             SaveFileDialog dialog = new SaveFileDialog();
             dialog.Filter = "Excel workbook (*.xlsx)|*.xlsx";
             dialog.FileName = currentTitle + ".xlsx";
-            dialog.Title = "Export to Excel";
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
             try
             {
-                ExportToExcel(currentTable, dialog.FileName);
+                using (XLWorkbook workbook = new XLWorkbook())
+                {
+                    IXLWorksheet sheet = workbook.Worksheets.Add("Report");
+                    for (int c = 0; c < currentTable.Columns.Count; c++)
+                        sheet.Cell(1, c + 1).Value = currentTable.Columns[c].ColumnName;
+
+                    for (int r = 0; r < currentTable.Rows.Count; r++)
+                    {
+                        for (int c = 0; c < currentTable.Columns.Count; c++)
+                        {
+                            object value = currentTable.Rows[r][c];
+                            if (value == null || value == DBNull.Value)
+                                sheet.Cell(r + 2, c + 1).Value = "";
+                            else
+                                sheet.Cell(r + 2, c + 1).Value = value.ToString();
+                        }
+                    }
+
+                    workbook.SaveAs(dialog.FileName);
+                }
+
                 UiHelper.ShowInfo("Excel file saved.");
             }
             catch (Exception ex)
             {
-                if (IsFileLocked(ex))
-                    UiHelper.ShowWarning("The file is open in Excel. Close it and try again.");
-                else
-                    UiHelper.ShowError(ex);
+                UiHelper.ShowError(ex);
             }
-        }
-
-        private void ExportToExcel(DataTable table, string path)
-        {
-            using (XLWorkbook workbook = new XLWorkbook())
-            {
-                IXLWorksheet sheet = workbook.Worksheets.Add("Report");
-                int columnCount = table.Columns.Count;
-                for (int c = 0; c < columnCount; c++)
-                    sheet.Cell(1, c + 1).Value = table.Columns[c].ColumnName;
-
-                for (int r = 0; r < table.Rows.Count; r++)
-                {
-                    for (int c = 0; c < columnCount; c++)
-                        SetCellValue(sheet.Cell(r + 2, c + 1), table.Rows[r][c]);
-                }
-
-                workbook.SaveAs(path);
-            }
-        }
-
-        private void SetCellValue(IXLCell cell, object value)
-        {
-            if (value == null || value == DBNull.Value)
-                cell.Value = "";
-            else if (value is DateTime)
-                cell.Value = ((DateTime)value).ToString("yyyy-MM-dd HH:mm");
-            else
-                cell.Value = value.ToString();
         }
 
         private DataTable LoadReport(string report)
         {
             if (report == "Customer Search")
-                return LoadCustomerSearch();
+            {
+                return Db.GetTable(
+                    "EXEC dbo.sp_SearchCustomers @FirstName, @LastName",
+                    NameParameter("@FirstName", firstNameTextBox.Text),
+                    NameParameter("@LastName", lastNameTextBox.Text));
+            }
+
             if (report == "Sales")
-                return LoadSales();
+            {
+                return Db.GetTable(
+                    "EXEC dbo.sp_SalesReport @StartDate, @EndDate, @FirstName, @LastName",
+                    DateParameter("@StartDate", startDatePicker.Value),
+                    DateParameter("@EndDate", endDatePicker.Value),
+                    NameParameter("@FirstName", firstNameTextBox.Text),
+                    NameParameter("@LastName", lastNameTextBox.Text));
+            }
+
             if (report == "Service")
-                return LoadService();
+            {
+                return Db.GetTable(
+                    "SELECT s.ServiceID AS [Service No], s.ReceivedDate AS [Received], " +
+                    "c.FirstName + N' ' + c.LastName AS [Customer], s.DeviceName AS [Device], " +
+                    "s.Status, s.ServiceFee AS [Fee], s.DeliveryDate AS [Delivery] " +
+                    "FROM dbo.ServiceRecords s " +
+                    "JOIN dbo.Customers c ON c.CustomerID = s.CustomerID " +
+                    "WHERE (@Status IS NULL OR s.Status = @Status) " +
+                    "AND (@FirstName IS NULL OR c.FirstName LIKE @FirstName + N'%') " +
+                    "AND (@LastName IS NULL OR c.LastName LIKE @LastName + N'%') " +
+                    "ORDER BY s.ReceivedDate DESC",
+                    StatusParameter(),
+                    NameParameter("@FirstName", firstNameTextBox.Text),
+                    NameParameter("@LastName", lastNameTextBox.Text));
+            }
+
             if (report == "Low Stock")
-                return LoadLowStock();
-            if (report == "Sales Summary")
-                return LoadSalesSummary();
-            return new DataTable();
-        }
+            {
+                SqlParameter limitParameter = new SqlParameter("@StockLimit", SqlDbType.Int);
+                limitParameter.Value = Convert.ToInt32(stockUpDown.Value);
+                return Db.GetTable(
+                    "SELECT ProductID AS [No], ProductName AS [Product], Brand, Category, " +
+                    "Stock, UnitPrice AS [Unit Price] FROM dbo.Products " +
+                    "WHERE Stock <= @StockLimit ORDER BY Stock, ProductName",
+                    limitParameter);
+            }
 
-        private DataTable LoadCustomerSearch()
-        {
-            return Db.GetTable(
-                "EXEC dbo.sp_SearchCustomers @FirstName, @LastName",
-                NameParameter("@FirstName", firstNameTextBox.Text),
-                NameParameter("@LastName", lastNameTextBox.Text));
-        }
-
-        private DataTable LoadSales()
-        {
-            return Db.GetTable(
-                "EXEC dbo.sp_SalesReport @StartDate, @EndDate, @FirstName, @LastName",
-                DateParameter("@StartDate", startDatePicker.Value),
-                DateParameter("@EndDate", endDatePicker.Value),
-                NameParameter("@FirstName", firstNameTextBox.Text),
-                NameParameter("@LastName", lastNameTextBox.Text));
-        }
-
-        private DataTable LoadService()
-        {
-            return Db.GetTable(
-                "SELECT s.ServiceID AS [Service No], s.ReceivedDate AS [Received], " +
-                "c.FirstName + N' ' + c.LastName AS [Customer], s.DeviceName AS [Device], " +
-                "s.Status, s.ServiceFee AS [Fee], s.DeliveryDate AS [Delivery] " +
-                "FROM dbo.ServiceRecords s " +
-                "JOIN dbo.Customers c ON c.CustomerID = s.CustomerID " +
-                "WHERE (@Status IS NULL OR s.Status = @Status) " +
-                "AND (@FirstName IS NULL OR c.FirstName LIKE @FirstName + N'%') " +
-                "AND (@LastName IS NULL OR c.LastName LIKE @LastName + N'%') " +
-                "ORDER BY s.ReceivedDate DESC",
-                StatusParameter(),
-                NameParameter("@FirstName", firstNameTextBox.Text),
-                NameParameter("@LastName", lastNameTextBox.Text));
-        }
-
-        private DataTable LoadLowStock()
-        {
-            SqlParameter limitParameter = new SqlParameter("@StockLimit", SqlDbType.Int);
-            limitParameter.Value = Convert.ToInt32(stockUpDown.Value);
-            return Db.GetTable(
-                "SELECT ProductID AS [No], ProductName AS [Product], Brand, Category, " +
-                "Stock, UnitPrice AS [Unit Price] " +
-                "FROM dbo.Products " +
-                "WHERE IsActive = 1 AND Stock <= @StockLimit " +
-                "ORDER BY Stock, ProductName",
-                limitParameter);
-        }
-
-        private DataTable LoadSalesSummary()
-        {
             return Db.GetTable(
                 "SELECT p.Brand + N' ' + p.ProductName AS [Product], " +
                 "COUNT(*) AS [Sales], SUM(s.Quantity) AS [Quantity], " +
                 "SUM(s.Quantity * s.UnitPrice) AS [Total] " +
-                "FROM dbo.Sales s " +
-                "JOIN dbo.Products p ON p.ProductID = s.ProductID " +
-                "WHERE CAST(s.SaleDate AS DATE) >= @StartDate " +
-                "AND CAST(s.SaleDate AS DATE) <= @EndDate " +
+                "FROM dbo.Sales s JOIN dbo.Products p ON p.ProductID = s.ProductID " +
+                "WHERE CAST(s.SaleDate AS DATE) >= @StartDate AND CAST(s.SaleDate AS DATE) <= @EndDate " +
                 "GROUP BY p.Brand, p.ProductName " +
                 "ORDER BY SUM(s.Quantity * s.UnitPrice) DESC",
                 DateParameter("@StartDate", startDatePicker.Value),
@@ -454,10 +202,7 @@ namespace ComputerShop.Forms
         {
             SqlParameter parameter = new SqlParameter(name, SqlDbType.NVarChar, 50);
             string value = text.Trim();
-            if (value == "")
-                parameter.Value = DBNull.Value;
-            else
-                parameter.Value = value;
+            parameter.Value = value == "" ? (object)DBNull.Value : value;
             return parameter;
         }
 
@@ -471,47 +216,11 @@ namespace ComputerShop.Forms
         private SqlParameter StatusParameter()
         {
             SqlParameter parameter = new SqlParameter("@Status", SqlDbType.NVarChar, 20);
-            if (statusCombo.SelectedIndex <= 0 || statusCombo.SelectedItem == null)
+            if (statusCombo.SelectedIndex <= 0)
                 parameter.Value = DBNull.Value;
             else
                 parameter.Value = statusCombo.SelectedItem.ToString();
             return parameter;
-        }
-
-        private void ClearResults()
-        {
-            currentTable = null;
-            currentTitle = "";
-            grid.DataSource = null;
-        }
-
-        private string SelectedReport()
-        {
-            if (reportCombo.SelectedItem == null)
-                return "";
-            return reportCombo.SelectedItem.ToString();
-        }
-
-        private bool UsesDates(string report)
-        {
-            return report == "Sales" || report == "Sales Summary";
-        }
-
-        private DateTime YearStart()
-        {
-            return new DateTime(DateTime.Today.Year, 1, 1);
-        }
-
-        private bool IsFileLocked(Exception ex)
-        {
-            Exception current = ex;
-            while (current != null)
-            {
-                if (current is IOException || current is UnauthorizedAccessException)
-                    return true;
-                current = current.InnerException;
-            }
-            return false;
         }
     }
 }

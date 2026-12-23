@@ -78,8 +78,7 @@ namespace ComputerShop.Forms
                 DataTable table = Db.GetTable(
                     "SELECT UserID, UserName, FullName, IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete " +
                     "FROM dbo.Users " +
-                    "WHERE UserName = @UserName AND IsActive = 1 " +
-                    "AND Password = @Password",
+                    "WHERE UserName = @UserName AND Password = @Password",
                     userParameter,
                     passwordParameter);
 

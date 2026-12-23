@@ -35,7 +35,6 @@ namespace ComputerShop.Forms
         {
             try
             {
-                Session.LoadPermissions();
                 DataTable table = Db.GetTable(
                     "SELECT DeletedID, TableName AS [Table Name], RecordText AS [Record Text], " +
                     "DeletedBy AS [Deleted By], DeletedAt AS [Deleted At] " +

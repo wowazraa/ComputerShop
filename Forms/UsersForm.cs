@@ -17,17 +17,12 @@ namespace ComputerShop.Forms
         private CheckBox insertCheckBox;
         private CheckBox updateCheckBox;
         private CheckBox deleteCheckBox;
-        private CheckBox showInactiveCheckBox;
         private Button addButton;
         private Button updateButton;
         private Button deleteButton;
-        private Button activateButton;
-        private Button clearButton;
-        private Button savePermissionsButton;
         private DataGridView grid;
         private int selectedId;
         private bool selectedIsAdmin;
-        private bool loading;
 
         public UsersForm()
         {
@@ -36,7 +31,7 @@ namespace ComputerShop.Forms
 
         private void BuildUI()
         {
-            UiHelper.StyleForm(this, "Users", 1040, 700);
+            UiHelper.StyleForm(this, "Users", 1040, 620);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
@@ -55,25 +50,10 @@ namespace ComputerShop.Forms
             deleteCheckBox = UiHelper.AddCheck(leftPanel, "Delete", 180, y);
             y += 36;
 
-            readCheckBox.CheckedChanged += ReadCheckBox_CheckedChanged;
-            insertCheckBox.CheckedChanged += OtherPermissionCheckBox_CheckedChanged;
-            updateCheckBox.CheckedChanged += OtherPermissionCheckBox_CheckedChanged;
-            deleteCheckBox.CheckedChanged += OtherPermissionCheckBox_CheckedChanged;
-
-            showInactiveCheckBox = UiHelper.AddCheck(leftPanel, "Show inactive", 16, y);
-            showInactiveCheckBox.CheckedChanged += ShowInactiveCheckBox_CheckedChanged;
-            y += 36;
-
             addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
             updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
             y += 44;
             deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
-            activateButton = UiHelper.AddButton(leftPanel, "Activate", 178, y, ActivateButton_Click);
-            y += 44;
-            clearButton = UiHelper.AddButton(leftPanel, "Clear", 16, y, ClearButton_Click);
-            y += 44;
-            savePermissionsButton = UiHelper.AddButton(leftPanel, "Save Permissions", 16, y, SavePermissionsButton_Click);
-            savePermissionsButton.Width = 312;
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
@@ -92,8 +72,6 @@ namespace ComputerShop.Forms
         {
             try
             {
-                Session.LoadPermissions();
-                ApplyPermissions();
                 LoadGrid();
             }
             catch (Exception ex)
@@ -102,58 +80,27 @@ namespace ComputerShop.Forms
             }
         }
 
-        private void ApplyPermissions()
-        {
-            addButton.Enabled = Session.Can("Insert");
-            updateButton.Enabled = Session.Can("Update");
-            deleteButton.Enabled = Session.Can("Delete");
-            activateButton.Enabled = Session.Can("Update");
-            savePermissionsButton.Enabled = Session.Can("Update");
-            SetPermissionBoxesEnabled(Session.Can("Update"));
-        }
-
-        private void SetPermissionBoxesEnabled(bool enabled)
-        {
-            readCheckBox.Enabled = enabled;
-            insertCheckBox.Enabled = enabled;
-            updateCheckBox.Enabled = enabled;
-            deleteCheckBox.Enabled = enabled;
-        }
-
         private void LoadGrid()
         {
-            SqlParameter activeParameter = new SqlParameter("@IsActive", SqlDbType.Bit);
-            activeParameter.Value = !showInactiveCheckBox.Checked;
-
             DataTable table = Db.GetTable(
-                "SELECT UserID, UserName, FullName, IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete, IsActive " +
-                "FROM dbo.Users WHERE IsActive = @IsActive " +
-                "ORDER BY UserName",
-                activeParameter);
-
-            grid.DataSource = table;
-            UiHelper.HideColumns(grid, "UserID", "IsActive");
-            grid.ClearSelection();
-            grid.CurrentCell = null;
+                "SELECT UserID, UserName, FullName, IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete " +
+                "FROM dbo.Users ORDER BY UserName");
+            UiHelper.FillGrid(grid, table, "UserID");
             selectedId = 0;
             selectedIsAdmin = false;
+            userNameTextBox.ReadOnly = false;
         }
 
         private void Grid_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0)
                 return;
-            FillFromRow(grid.Rows[e.RowIndex]);
-        }
 
-        private void FillFromRow(DataGridViewRow gridRow)
-        {
-            DataRowView view = gridRow.DataBoundItem as DataRowView;
+            DataRowView view = grid.Rows[e.RowIndex].DataBoundItem as DataRowView;
             if (view == null)
                 return;
 
             DataRow row = view.Row;
-            loading = true;
             selectedId = Convert.ToInt32(row["UserID"]);
             selectedIsAdmin = Convert.ToBoolean(row["IsAdmin"]);
             userNameTextBox.Text = row["UserName"].ToString();
@@ -164,84 +111,33 @@ namespace ComputerShop.Forms
             insertCheckBox.Checked = Convert.ToBoolean(row["CanInsert"]);
             updateCheckBox.Checked = Convert.ToBoolean(row["CanUpdate"]);
             deleteCheckBox.Checked = Convert.ToBoolean(row["CanDelete"]);
-            loading = false;
-
-            bool lockAdmin = selectedIsAdmin;
-            userNameTextBox.ReadOnly = true;
-            SetPermissionBoxesEnabled(Session.Can("Update") && !lockAdmin);
-            savePermissionsButton.Enabled = Session.Can("Update") && !lockAdmin;
-            deleteButton.Enabled = Session.Can("Delete") && !lockAdmin;
-        }
-
-        private void ReadCheckBox_CheckedChanged(object sender, EventArgs e)
-        {
-            if (loading)
-                return;
-            if (readCheckBox.Checked)
-                return;
-
-            loading = true;
-            insertCheckBox.Checked = false;
-            updateCheckBox.Checked = false;
-            deleteCheckBox.Checked = false;
-            loading = false;
-        }
-
-        private void OtherPermissionCheckBox_CheckedChanged(object sender, EventArgs e)
-        {
-            if (loading)
-                return;
-
-            CheckBox box = sender as CheckBox;
-            if (box == null || !box.Checked)
-                return;
-            readCheckBox.Checked = true;
-        }
-
-        private void ShowInactiveCheckBox_CheckedChanged(object sender, EventArgs e)
-        {
-            ClearInputs();
-            try
-            {
-                LoadGrid();
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
         }
 
         private void AddButton_Click(object sender, EventArgs e)
         {
-            if (!Session.IsAdmin || !Session.Can("Insert"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
-            if (!TryReadIdentity(true))
-                return;
-
             try
             {
-                SqlParameter[] identity = CreateIdentityParameters(true);
-                SqlParameter[] permissions = CreatePermissionParameters();
-                SqlParameter[] allParameters = new SqlParameter[identity.Length + permissions.Length];
-                for (int i = 0; i < identity.Length; i++)
-                    allParameters[i] = identity[i];
-                for (int i = 0; i < permissions.Length; i++)
-                    allParameters[identity.Length + i] = permissions[i];
+                SqlParameter userName = new SqlParameter("@UserName", SqlDbType.NVarChar, 30);
+                userName.Value = userNameTextBox.Text.Trim();
+                SqlParameter password = new SqlParameter("@Password", SqlDbType.NVarChar, 50);
+                password.Value = passwordTextBox.Text;
+                SqlParameter fullName = new SqlParameter("@FullName", SqlDbType.NVarChar, 100);
+                fullName.Value = fullNameTextBox.Text.Trim();
+                SqlParameter canRead = new SqlParameter("@CanRead", SqlDbType.Bit);
+                canRead.Value = readCheckBox.Checked;
+                SqlParameter canInsert = new SqlParameter("@CanInsert", SqlDbType.Bit);
+                canInsert.Value = insertCheckBox.Checked;
+                SqlParameter canUpdate = new SqlParameter("@CanUpdate", SqlDbType.Bit);
+                canUpdate.Value = updateCheckBox.Checked;
+                SqlParameter canDelete = new SqlParameter("@CanDelete", SqlDbType.Bit);
+                canDelete.Value = deleteCheckBox.Checked;
 
                 Db.Execute(
                     "INSERT INTO dbo.Users (UserName, Password, FullName, IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete) " +
                     "VALUES (@UserName, @Password, @FullName, 0, @CanRead, @CanInsert, @CanUpdate, @CanDelete)",
-                    allParameters);
+                    userName, password, fullName, canRead, canInsert, canUpdate, canDelete);
                 UiHelper.ShowInfo("User added.");
-                ClearInputs();
-                if (showInactiveCheckBox.Checked)
-                    showInactiveCheckBox.Checked = false;
-                else
-                    LoadGrid();
+                LoadGrid();
             }
             catch (Exception ex)
             {
@@ -251,48 +147,37 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!Session.IsAdmin || !Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
-
-            if (!TryReadIdentity(false))
+            if (!UiHelper.NeedRow(selectedId))
                 return;
 
             try
             {
-                string password = passwordTextBox.Text.Trim();
                 SqlParameter idParameter = new SqlParameter("@UserID", SqlDbType.Int);
                 idParameter.Value = selectedId;
                 SqlParameter fullName = new SqlParameter("@FullName", SqlDbType.NVarChar, 100);
-                fullName.Value = fullNameTextBox.Text;
+                fullName.Value = fullNameTextBox.Text.Trim();
+                SqlParameter password = new SqlParameter("@Password", SqlDbType.NVarChar, 50);
+                password.Value = passwordTextBox.Text;
+                SqlParameter canRead = new SqlParameter("@CanRead", SqlDbType.Bit);
+                canRead.Value = readCheckBox.Checked;
+                SqlParameter canInsert = new SqlParameter("@CanInsert", SqlDbType.Bit);
+                canInsert.Value = insertCheckBox.Checked;
+                SqlParameter canUpdate = new SqlParameter("@CanUpdate", SqlDbType.Bit);
+                canUpdate.Value = updateCheckBox.Checked;
+                SqlParameter canDelete = new SqlParameter("@CanDelete", SqlDbType.Bit);
+                canDelete.Value = deleteCheckBox.Checked;
 
-                if (password == "")
-                {
-                    Db.Execute(
-                        "UPDATE dbo.Users SET FullName = @FullName WHERE UserID = @UserID",
-                        fullName, idParameter);
-                }
-                else
-                {
-                    SqlParameter passwordParameter = new SqlParameter("@Password", SqlDbType.NVarChar, 50);
-                    passwordParameter.Value = password;
-                    Db.Execute(
-                        "UPDATE dbo.Users SET FullName = @FullName, Password = @Password WHERE UserID = @UserID",
-                        fullName, passwordParameter, idParameter);
-                }
-
+                Db.Execute(
+                    "UPDATE dbo.Users SET FullName = @FullName, " +
+                    "Password = CASE WHEN @Password = N'' THEN Password ELSE @Password END, " +
+                    "CanRead = CASE WHEN IsAdmin = 1 THEN CanRead ELSE @CanRead END, " +
+                    "CanInsert = CASE WHEN IsAdmin = 1 THEN CanInsert ELSE @CanInsert END, " +
+                    "CanUpdate = CASE WHEN IsAdmin = 1 THEN CanUpdate ELSE @CanUpdate END, " +
+                    "CanDelete = CASE WHEN IsAdmin = 1 THEN CanDelete ELSE @CanDelete END " +
+                    "WHERE UserID = @UserID",
+                    fullName, password, canRead, canInsert, canUpdate, canDelete, idParameter);
                 UiHelper.ShowInfo("User updated.");
-                int keepId = selectedId;
                 LoadGrid();
-                SelectRow(keepId);
             }
             catch (Exception ex)
             {
@@ -302,73 +187,12 @@ namespace ComputerShop.Forms
 
         private void DeleteButton_Click(object sender, EventArgs e)
         {
-            if (!Session.IsAdmin || !Session.Can("Delete"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
+            if (!UiHelper.NeedRow(selectedId))
                 return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
 
             if (selectedIsAdmin)
             {
-                UiHelper.ShowWarning("The Admin account cannot be deactivated.");
-                return;
-            }
-
-            if (!SelectedIsActive())
-            {
-                UiHelper.ShowWarning("This user is already inactive.");
-                return;
-            }
-
-            if (!UiHelper.Confirm("Do you want to deactivate this user?"))
-                return;
-
-            try
-            {
-                SqlParameter idParameter = new SqlParameter("@UserID", SqlDbType.Int);
-                idParameter.Value = selectedId;
-                int rows = Db.Execute(
-                    "UPDATE dbo.Users SET IsActive = 0 WHERE UserID = @UserID AND IsAdmin = 0",
-                    idParameter);
-                if (rows == 0)
-                {
-                    UiHelper.ShowWarning("The Admin account cannot be deactivated.");
-                    return;
-                }
-
-                UiHelper.ShowInfo("User deactivated.");
-                ClearInputs();
-                LoadGrid();
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
-        }
-
-        private void ActivateButton_Click(object sender, EventArgs e)
-        {
-            if (!Session.IsAdmin || !Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
-
-            if (SelectedIsActive())
-            {
-                UiHelper.ShowWarning("This user is already active.");
+                UiHelper.ShowWarning("The Admin account cannot be deleted.");
                 return;
             }
 
@@ -376,189 +200,14 @@ namespace ComputerShop.Forms
             {
                 SqlParameter idParameter = new SqlParameter("@UserID", SqlDbType.Int);
                 idParameter.Value = selectedId;
-                Db.Execute(
-                    "UPDATE dbo.Users SET IsActive = 1 WHERE UserID = @UserID",
-                    idParameter);
-                UiHelper.ShowInfo("User activated.");
-                ClearInputs();
+                Db.Execute("DELETE FROM dbo.Users WHERE UserID = @UserID AND IsAdmin = 0", idParameter);
+                UiHelper.ShowInfo("User deleted.");
                 LoadGrid();
             }
             catch (Exception ex)
             {
                 UiHelper.ShowError(ex);
             }
-        }
-
-        private void SavePermissionsButton_Click(object sender, EventArgs e)
-        {
-            if (!Session.IsAdmin || !Session.Can("Update"))
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
-            if (selectedId == 0)
-            {
-                UiHelper.ShowWarning("Select a record first.");
-                return;
-            }
-
-            if (selectedIsAdmin)
-            {
-                UiHelper.ShowWarning("The Admin account permissions cannot be changed.");
-                return;
-            }
-
-            try
-            {
-                SqlParameter[] permissions = CreatePermissionParameters();
-                SqlParameter idParameter = new SqlParameter("@UserID", SqlDbType.Int);
-                idParameter.Value = selectedId;
-                SqlParameter[] allParameters = new SqlParameter[permissions.Length + 1];
-                for (int i = 0; i < permissions.Length; i++)
-                    allParameters[i] = permissions[i];
-                allParameters[permissions.Length] = idParameter;
-
-                int rows = Db.Execute(
-                    "UPDATE dbo.Users SET CanRead = @CanRead, CanInsert = @CanInsert, " +
-                    "CanUpdate = @CanUpdate, CanDelete = @CanDelete " +
-                    "WHERE UserID = @UserID AND IsAdmin = 0",
-                    allParameters);
-                if (rows == 0)
-                {
-                    UiHelper.ShowWarning("The Admin account permissions cannot be changed.");
-                    return;
-                }
-
-                UiHelper.ShowInfo("Permissions saved.");
-                int keepId = selectedId;
-                LoadGrid();
-                SelectRow(keepId);
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
-        }
-
-        private void ClearButton_Click(object sender, EventArgs e)
-        {
-            ClearInputs();
-            grid.ClearSelection();
-            grid.CurrentCell = null;
-        }
-
-        private bool TryReadIdentity(bool forAdd)
-        {
-            userNameTextBox.Text = userNameTextBox.Text.Trim();
-            fullNameTextBox.Text = fullNameTextBox.Text.Trim();
-            passwordTextBox.Text = passwordTextBox.Text.Trim();
-
-            if (forAdd && userNameTextBox.Text == "")
-            {
-                UiHelper.ShowWarning("User name is required.");
-                return false;
-            }
-
-            if (fullNameTextBox.Text == "")
-            {
-                UiHelper.ShowWarning("Full name is required.");
-                return false;
-            }
-
-            if (forAdd)
-            {
-                if (passwordTextBox.Text.Length < 4)
-                {
-                    UiHelper.ShowWarning("Password must be at least 4 characters.");
-                    return false;
-                }
-            }
-            else if (passwordTextBox.Text != "" && passwordTextBox.Text.Length < 4)
-            {
-                UiHelper.ShowWarning("Password must be at least 4 characters.");
-                return false;
-            }
-
-            return true;
-        }
-
-        private SqlParameter[] CreateIdentityParameters(bool includePassword)
-        {
-            SqlParameter userName = new SqlParameter("@UserName", SqlDbType.NVarChar, 30);
-            userName.Value = userNameTextBox.Text;
-            SqlParameter fullName = new SqlParameter("@FullName", SqlDbType.NVarChar, 100);
-            fullName.Value = fullNameTextBox.Text;
-            if (!includePassword)
-                return new SqlParameter[] { userName, fullName };
-
-            SqlParameter password = new SqlParameter("@Password", SqlDbType.NVarChar, 50);
-            password.Value = passwordTextBox.Text;
-            return new SqlParameter[] { userName, password, fullName };
-        }
-
-        private SqlParameter[] CreatePermissionParameters()
-        {
-            SqlParameter canRead = new SqlParameter("@CanRead", SqlDbType.Bit);
-            canRead.Value = readCheckBox.Checked;
-            SqlParameter canInsert = new SqlParameter("@CanInsert", SqlDbType.Bit);
-            canInsert.Value = insertCheckBox.Checked;
-            SqlParameter canUpdate = new SqlParameter("@CanUpdate", SqlDbType.Bit);
-            canUpdate.Value = updateCheckBox.Checked;
-            SqlParameter canDelete = new SqlParameter("@CanDelete", SqlDbType.Bit);
-            canDelete.Value = deleteCheckBox.Checked;
-            return new SqlParameter[] { canRead, canInsert, canUpdate, canDelete };
-        }
-
-        private void SelectRow(int userId)
-        {
-            for (int i = 0; i < grid.Rows.Count; i++)
-            {
-                DataRowView view = grid.Rows[i].DataBoundItem as DataRowView;
-                if (view == null)
-                    continue;
-                if (Convert.ToInt32(view["UserID"]) != userId)
-                    continue;
-
-                grid.Rows[i].Selected = true;
-                for (int c = 0; c < grid.Columns.Count; c++)
-                {
-                    if (grid.Columns[c].Visible)
-                    {
-                        grid.CurrentCell = grid.Rows[i].Cells[c];
-                        break;
-                    }
-                }
-                FillFromRow(grid.Rows[i]);
-                return;
-            }
-        }
-
-        private bool SelectedIsActive()
-        {
-            if (grid.SelectedRows.Count == 0)
-                return false;
-            DataRowView view = grid.SelectedRows[0].DataBoundItem as DataRowView;
-            if (view == null)
-                return false;
-            return Convert.ToBoolean(view["IsActive"]);
-        }
-
-        private void ClearInputs()
-        {
-            loading = true;
-            selectedId = 0;
-            selectedIsAdmin = false;
-            userNameTextBox.Clear();
-            userNameTextBox.ReadOnly = false;
-            passwordTextBox.Clear();
-            fullNameTextBox.Clear();
-            readCheckBox.Checked = false;
-            insertCheckBox.Checked = false;
-            updateCheckBox.Checked = false;
-            deleteCheckBox.Checked = false;
-            loading = false;
-            ApplyPermissions();
         }
     }
 }

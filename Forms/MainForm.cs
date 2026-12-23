@@ -82,7 +82,6 @@ namespace ComputerShop.Forms
         {
             try
             {
-                Session.LoadPermissions();
                 fullNameLabel.Text = Session.FullName;
                 ApplyPermissions();
             }

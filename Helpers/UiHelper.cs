@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -83,18 +82,6 @@ namespace ComputerShop.Helpers
             return box;
         }
 
-        public static TextBox AddLocked(Panel panel, string labelText, ref int y)
-        {
-            AddCaption(panel, labelText, ref y);
-            TextBox box = new TextBox();
-            box.Location = new Point(16, y);
-            box.Width = 320;
-            box.ReadOnly = true;
-            panel.Controls.Add(box);
-            y += 36;
-            return box;
-        }
-
         public static ComboBox AddList(Panel panel, string labelText, ref int y, params string[] items)
         {
             AddCaption(panel, labelText, ref y);
@@ -114,6 +101,19 @@ namespace ComputerShop.Helpers
             return box;
         }
 
+        public static DateTimePicker AddDate(Panel panel, string labelText, ref int y)
+        {
+            AddCaption(panel, labelText, ref y);
+            DateTimePicker picker = new DateTimePicker();
+            picker.Location = new Point(16, y);
+            picker.Width = 320;
+            picker.Format = DateTimePickerFormat.Custom;
+            picker.CustomFormat = "yyyy-MM-dd";
+            panel.Controls.Add(picker);
+            y += 36;
+            return picker;
+        }
+
         public static NumericUpDown AddNumber(Panel panel, string labelText, decimal minimum, decimal maximum, int decimals, ref int y)
         {
             AddCaption(panel, labelText, ref y);
@@ -127,19 +127,6 @@ namespace ComputerShop.Helpers
             panel.Controls.Add(box);
             y += 36;
             return box;
-        }
-
-        public static DateTimePicker AddDate(Panel panel, string labelText, string format, ref int y)
-        {
-            AddCaption(panel, labelText, ref y);
-            DateTimePicker picker = new DateTimePicker();
-            picker.Location = new Point(16, y);
-            picker.Width = 320;
-            picker.Format = DateTimePickerFormat.Custom;
-            picker.CustomFormat = format;
-            panel.Controls.Add(picker);
-            y += 36;
-            return picker;
         }
 
         public static Button AddButton(Panel panel, string text, int x, int y, EventHandler click)
@@ -169,27 +156,6 @@ namespace ComputerShop.Helpers
             grid.ClearSelection();
             if (grid.Rows.Count > 0)
                 grid.CurrentCell = null;
-        }
-
-        public static DataGridViewRow FindRow(DataGridView grid, string column, int id)
-        {
-            for (int i = 0; i < grid.Rows.Count; i++)
-            {
-                DataRowView view = grid.Rows[i].DataBoundItem as DataRowView;
-                if (view == null || Convert.ToInt32(view[column]) != id)
-                    continue;
-                grid.Rows[i].Selected = true;
-                for (int c = 0; c < grid.Columns.Count; c++)
-                {
-                    if (grid.Columns[c].Visible)
-                    {
-                        grid.CurrentCell = grid.Rows[i].Cells[c];
-                        break;
-                    }
-                }
-                return grid.Rows[i];
-            }
-            return null;
         }
 
         private static void AddCaption(Panel panel, string labelText, ref int y)
@@ -222,39 +188,9 @@ namespace ComputerShop.Helpers
             MessageBox.Show(message, "Computer Shop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        public static bool Confirm(string message)
-        {
-            DialogResult result = MessageBox.Show(
-                message,
-                "Computer Shop",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-            return result == DialogResult.Yes;
-        }
-
         public static void ShowError(Exception ex)
         {
-            SqlException sqlEx = ex as SqlException;
-            if (sqlEx == null && ex.InnerException != null)
-                sqlEx = ex.InnerException as SqlException;
-
-            string message = ex.Message;
-            if (sqlEx != null)
-            {
-                int number = sqlEx.Number;
-                if (number == 2627 || number == 2601)
-                    message = "This record already exists.";
-                else if (number == 547)
-                    message = "The value breaks a rule or the record is in use.";
-                else if (number == 3154)
-                    message = "This backup belongs to another database.";
-                else if (number == -1 || number == 2 || number == 53 || number == 4060)
-                    message = "Cannot connect to the database.";
-                else
-                    message = sqlEx.Message;
-            }
-
-            MessageBox.Show(message, "Computer Shop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(ex.Message, "Computer Shop", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
@@ -15,7 +14,6 @@ namespace ComputerShop.Forms
     {
         private Button importButton;
         private Button exportButton;
-        private TextBox resultTextBox;
 
         public DataTransferForm()
         {
@@ -24,67 +22,31 @@ namespace ComputerShop.Forms
 
         private void BuildUI()
         {
-            UiHelper.StyleForm(this, "Data Transfer", 900, 560);
-
-            Panel leftPanel = new Panel();
-            leftPanel.Dock = DockStyle.Left;
-            leftPanel.Width = 340;
-
-            Label formatLabel = UiHelper.CreateLabel("CSV header");
-            formatLabel.Location = new Point(16, 16);
-            leftPanel.Controls.Add(formatLabel);
+            UiHelper.StyleForm(this, "Data Transfer", 360, 220);
 
             Label headerLabel = UiHelper.CreateLabel("FirstName;LastName;Phone;Email;City");
-            headerLabel.Location = new Point(16, 42);
-            leftPanel.Controls.Add(headerLabel);
+            headerLabel.Location = new Point(24, 24);
+            this.Controls.Add(headerLabel);
 
             importButton = UiHelper.CreateButton("Import");
-            importButton.Location = new Point(16, 90);
-            importButton.Width = 280;
+            importButton.Location = new Point(24, 70);
+            importButton.Width = 300;
             importButton.Click += ImportButton_Click;
-            leftPanel.Controls.Add(importButton);
+            this.Controls.Add(importButton);
 
             exportButton = UiHelper.CreateButton("Export");
-            exportButton.Location = new Point(16, 138);
-            exportButton.Width = 280;
+            exportButton.Location = new Point(24, 118);
+            exportButton.Width = 300;
             exportButton.Click += ExportButton_Click;
-            leftPanel.Controls.Add(exportButton);
+            this.Controls.Add(exportButton);
 
-            Panel rightPanel = new Panel();
-            rightPanel.Dock = DockStyle.Fill;
-            rightPanel.Padding = new Padding(8, 12, 12, 12);
-
-            resultTextBox = new TextBox();
-            resultTextBox.Multiline = true;
-            resultTextBox.ReadOnly = true;
-            resultTextBox.ScrollBars = ScrollBars.Vertical;
-            resultTextBox.Dock = DockStyle.Fill;
-            rightPanel.Controls.Add(resultTextBox);
-
-            this.Controls.Add(rightPanel);
-            this.Controls.Add(leftPanel);
             this.Load += DataTransferForm_Load;
         }
 
         private void DataTransferForm_Load(object sender, EventArgs e)
         {
-            try
-            {
-                Session.LoadPermissions();
-                if (!Session.Can("Read"))
-                {
-                    UiHelper.ShowWarning("You do not have permission for this module.");
-                    this.Close();
-                    return;
-                }
-
-                importButton.Enabled = Session.Can("Insert");
-                exportButton.Enabled = Session.Can("Read");
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
+            importButton.Enabled = Session.Can("Insert");
+            exportButton.Enabled = Session.Can("Read");
         }
 
         private void ImportButton_Click(object sender, EventArgs e)
@@ -94,26 +56,16 @@ namespace ComputerShop.Forms
 
             OpenFileDialog dialog = new OpenFileDialog();
             dialog.Filter = "CSV file (*.csv)|*.csv";
-            dialog.Title = "Import customers";
-            dialog.InitialDirectory = SampleFolder();
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
             try
             {
-                string summary = ImportCustomers(dialog.FileName);
-                resultTextBox.Text = summary;
-                if (summary == "The file header is not valid.")
-                    UiHelper.ShowWarning(summary);
-                else
-                    UiHelper.ShowInfo(summary);
+                UiHelper.ShowInfo(ImportCustomers(dialog.FileName));
             }
             catch (Exception ex)
             {
-                if (IsFileLocked(ex))
-                    UiHelper.ShowWarning("The file is open. Close it and try again.");
-                else
-                    UiHelper.ShowError(ex);
+                UiHelper.ShowError(ex);
             }
         }
 
@@ -124,25 +76,18 @@ namespace ComputerShop.Forms
 
             SaveFileDialog dialog = new SaveFileDialog();
             dialog.Filter = "CSV file (*.csv)|*.csv";
-            dialog.Title = "Export customers";
-            dialog.FileName = "customers-export.csv";
-            dialog.InitialDirectory = SampleFolder();
+            dialog.FileName = "customers.csv";
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
             try
             {
                 int count = ExportCustomers(dialog.FileName);
-                string summary = count + " customers exported.";
-                resultTextBox.Text = summary;
-                UiHelper.ShowInfo(summary);
+                UiHelper.ShowInfo(count + " customers exported.");
             }
             catch (Exception ex)
             {
-                if (IsFileLocked(ex))
-                    UiHelper.ShowWarning("The file is open. Close it and try again.");
-                else
-                    UiHelper.ShowError(ex);
+                UiHelper.ShowError(ex);
             }
         }
 
@@ -150,103 +95,64 @@ namespace ComputerShop.Forms
         {
             int added = 0;
             int skipped = 0;
-            List<string> reasons = new List<string>();
 
-            using (StreamReader reader = new StreamReader(path, new UTF8Encoding(true), true))
+            using (StreamReader reader = new StreamReader(path, Encoding.UTF8, true))
             {
                 string header = reader.ReadLine();
-                if (header == null || CleanHeader(header) != "FirstName;LastName;Phone;Email;City")
+                if (header == null || header.Trim().TrimStart('\uFEFF') != "FirstName;LastName;Phone;Email;City")
                     return "The file header is not valid.";
 
-                int lineNumber = 1;
                 string line;
                 while ((line = reader.ReadLine()) != null)
                 {
-                    lineNumber++;
                     if (line.Trim() == "")
                         continue;
 
-                    string reason = ImportRow(line);
-                    if (reason == "")
+                    if (ImportRow(line))
                         added++;
                     else
-                    {
                         skipped++;
-                        reasons.Add("Line " + lineNumber + ": " + reason);
-                    }
                 }
             }
 
-            string summary = added + " added, " + skipped + " skipped.";
-            for (int i = 0; i < reasons.Count; i++)
-                summary = summary + Environment.NewLine + reasons[i];
-            return summary;
+            return added + " added, " + skipped + " skipped.";
         }
 
-        private string ImportRow(string line)
+        private bool ImportRow(string line)
         {
             string[] parts = line.Split(';');
             if (parts.Length != 5)
-                return "The row does not have 5 values.";
-
-            string firstName = parts[0].Trim();
-            string lastName = parts[1].Trim();
-            string phone = parts[2].Trim();
-            string email = parts[3].Trim();
-            string city = parts[4].Trim();
-
-            if (firstName == "")
-                return "First name is required.";
-            if (lastName == "")
-                return "Last name is required.";
-            if (firstName.Length > 50)
-                return "First name is too long.";
-            if (lastName.Length > 50)
-                return "Last name is too long.";
-            if (email.Length > 100)
-                return "Email is too long.";
-            if (city.Length > 50)
-                return "City is too long.";
-            if (!IsValidPhone(phone))
-                return "Phone must be 11 digits and start with 0.";
-            if (!IsValidEmail(email))
-                return "Email is not valid.";
-            if (PhoneExists(phone))
-                return "This phone already exists.";
+                return false;
 
             try
             {
-                SqlParameter firstNameParameter = new SqlParameter("@FirstName", SqlDbType.NVarChar, 50);
-                firstNameParameter.Value = firstName;
-                SqlParameter lastNameParameter = new SqlParameter("@LastName", SqlDbType.NVarChar, 50);
-                lastNameParameter.Value = lastName;
-                SqlParameter phoneParameter = new SqlParameter("@Phone", SqlDbType.VarChar, 11);
-                phoneParameter.Value = phone;
-                SqlParameter emailParameter = new SqlParameter("@Email", SqlDbType.NVarChar, 100);
-                emailParameter.Value = email == "" ? (object)DBNull.Value : email;
-                SqlParameter cityParameter = new SqlParameter("@City", SqlDbType.NVarChar, 50);
-                cityParameter.Value = city == "" ? (object)DBNull.Value : city;
+                SqlParameter firstName = new SqlParameter("@FirstName", SqlDbType.NVarChar, 50);
+                firstName.Value = parts[0].Trim();
+                SqlParameter lastName = new SqlParameter("@LastName", SqlDbType.NVarChar, 50);
+                lastName.Value = parts[1].Trim();
+                SqlParameter phone = new SqlParameter("@Phone", SqlDbType.VarChar, 11);
+                phone.Value = parts[2].Trim();
+                SqlParameter email = new SqlParameter("@Email", SqlDbType.NVarChar, 100);
+                email.Value = parts[3].Trim() == "" ? (object)DBNull.Value : parts[3].Trim();
+                SqlParameter city = new SqlParameter("@City", SqlDbType.NVarChar, 50);
+                city.Value = parts[4].Trim() == "" ? (object)DBNull.Value : parts[4].Trim();
 
                 Db.Execute(
                     "INSERT INTO dbo.Customers (FirstName, LastName, Phone, Email, City) " +
                     "VALUES (@FirstName, @LastName, @Phone, @Email, @City)",
-                    firstNameParameter, lastNameParameter, phoneParameter, emailParameter, cityParameter);
-                return "";
+                    firstName, lastName, phone, email, city);
+                return true;
             }
-            catch (Exception ex)
+            catch (SqlException)
             {
-                if (IsConnectionError(ex))
-                    throw;
-                return RowError(ex);
+                return false;
             }
         }
 
         private int ExportCustomers(string path)
         {
             DataTable table = Db.GetTable(
-                "SELECT FirstName, LastName, Phone, Email, City " +
-                "FROM dbo.Customers WHERE IsActive = 1 " +
-                "ORDER BY LastName, FirstName");
+                "SELECT FirstName, LastName, Phone, Email, City FROM dbo.Customers ORDER BY LastName, FirstName");
 
             using (StreamWriter writer = new StreamWriter(path, false, new UTF8Encoding(true)))
             {
@@ -255,113 +161,22 @@ namespace ComputerShop.Forms
                 {
                     DataRow row = table.Rows[i];
                     writer.WriteLine(
-                        Csv(row["FirstName"]) + ";" +
-                        Csv(row["LastName"]) + ";" +
-                        Csv(row["Phone"]) + ";" +
-                        Csv(row["Email"]) + ";" +
-                        Csv(row["City"]));
+                        TextValue(row["FirstName"]) + ";" +
+                        TextValue(row["LastName"]) + ";" +
+                        TextValue(row["Phone"]) + ";" +
+                        TextValue(row["Email"]) + ";" +
+                        TextValue(row["City"]));
                 }
             }
 
             return table.Rows.Count;
         }
 
-        private bool PhoneExists(string phone)
-        {
-            SqlParameter phoneParameter = new SqlParameter("@Phone", SqlDbType.VarChar, 11);
-            phoneParameter.Value = phone;
-            object value = Db.ExecuteScalar(
-                "SELECT COUNT(*) FROM dbo.Customers WHERE Phone = @Phone",
-                phoneParameter);
-            return Convert.ToInt32(value) > 0;
-        }
-
-        private string CleanHeader(string header)
-        {
-            return header.Trim().TrimStart('\uFEFF');
-        }
-
-        private string Csv(object value)
+        private string TextValue(object value)
         {
             if (value == null || value == DBNull.Value)
                 return "";
             return value.ToString();
-        }
-
-        private bool IsValidPhone(string phone)
-        {
-            if (phone.Length != 11)
-                return false;
-            if (phone[0] != '0')
-                return false;
-            for (int i = 0; i < phone.Length; i++)
-            {
-                if (phone[i] < '0' || phone[i] > '9')
-                    return false;
-            }
-            return true;
-        }
-
-        private bool IsValidEmail(string email)
-        {
-            if (email == "")
-                return true;
-
-            int at = email.IndexOf('@');
-            if (at <= 0)
-                return false;
-            int dot = email.LastIndexOf('.');
-            if (dot < at + 2)
-                return false;
-            if (dot >= email.Length - 1)
-                return false;
-            return true;
-        }
-
-        private string RowError(Exception ex)
-        {
-            SqlException sqlEx = ex as SqlException;
-            if (sqlEx == null && ex.InnerException != null)
-                sqlEx = ex.InnerException as SqlException;
-            if (sqlEx == null)
-                return ex.Message;
-            if (sqlEx.Number == 2627 || sqlEx.Number == 2601)
-                return "This record already exists.";
-            if (sqlEx.Number == 547)
-                return "The value breaks a rule or the record is in use.";
-            return sqlEx.Message;
-        }
-
-        private bool IsConnectionError(Exception ex)
-        {
-            SqlException sqlEx = ex as SqlException;
-            if (sqlEx == null && ex.InnerException != null)
-                sqlEx = ex.InnerException as SqlException;
-            if (sqlEx == null)
-                return false;
-            return sqlEx.Number == -1 || sqlEx.Number == 2 || sqlEx.Number == 53 || sqlEx.Number == 4060;
-        }
-
-        private bool IsFileLocked(Exception ex)
-        {
-            Exception current = ex;
-            while (current != null)
-            {
-                if (current is FileNotFoundException || current is DirectoryNotFoundException)
-                    return false;
-                if (current is IOException || current is UnauthorizedAccessException)
-                    return true;
-                current = current.InnerException;
-            }
-            return false;
-        }
-
-        private string SampleFolder()
-        {
-            string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SampleData");
-            if (Directory.Exists(folder))
-                return folder;
-            return AppDomain.CurrentDomain.BaseDirectory;
         }
     }
 }

@@ -18,8 +18,6 @@ CREATE TABLE dbo.Users (
   CanInsert BIT NOT NULL DEFAULT 0,
   CanUpdate BIT NOT NULL DEFAULT 0,
   CanDelete BIT NOT NULL DEFAULT 0,
-  IsActive BIT NOT NULL DEFAULT 1,
-  CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
   CHECK (CanRead = 1 OR (CanInsert = 0 AND CanUpdate = 0 AND CanDelete = 0)),
   CHECK (IsAdmin = 0 OR (CanRead = 1 AND CanInsert = 1 AND CanUpdate = 1 AND CanDelete = 1))
 );
@@ -30,10 +28,8 @@ CREATE TABLE dbo.Customers (
   LastName NVARCHAR(50) NOT NULL,
   Phone VARCHAR(11) NOT NULL UNIQUE
     CHECK (Phone LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
-  Email NVARCHAR(100) NULL CHECK (Email IS NULL OR Email LIKE N'%_@_%._%'),
-  City NVARCHAR(50) NULL,
-  IsActive BIT NOT NULL DEFAULT 1,
-  CreatedAt DATETIME NOT NULL DEFAULT GETDATE()
+  Email NVARCHAR(100) NULL,
+  City NVARCHAR(50) NULL
 );
 
 CREATE TABLE dbo.Products (
@@ -44,8 +40,6 @@ CREATE TABLE dbo.Products (
   Brand NVARCHAR(50) NOT NULL,
   UnitPrice DECIMAL(10,2) NOT NULL CHECK (UnitPrice > 0),
   Stock INT NOT NULL DEFAULT 0 CHECK (Stock >= 0),
-  WarrantyMonths INT NOT NULL DEFAULT 24 CHECK (WarrantyMonths >= 0),
-  IsActive BIT NOT NULL DEFAULT 1,
   UNIQUE (Brand, ProductName)
 );
 
@@ -150,8 +144,7 @@ AS
   SELECT CustomerID AS [No], FirstName AS [First Name], LastName AS [Last Name],
          Phone, Email, City
   FROM dbo.Customers
-  WHERE IsActive = 1
-    AND (@FirstName IS NULL OR @FirstName = N'' OR FirstName LIKE @FirstName + N'%')
+  WHERE (@FirstName IS NULL OR @FirstName = N'' OR FirstName LIKE @FirstName + N'%')
     AND (@LastName IS NULL OR @LastName = N'' OR LastName LIKE @LastName + N'%')
   ORDER BY LastName, FirstName;
 GO
@@ -174,6 +167,3 @@ AS
     AND (@LastName IS NULL OR @LastName = N'' OR c.LastName LIKE @LastName + N'%')
   ORDER BY s.SaleDate DESC;
 GO
-
-
-

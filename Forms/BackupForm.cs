@@ -12,8 +12,6 @@ namespace ComputerShop.Forms
     public class BackupForm : Form
     {
         private const string BackupFolder = @"C:\SqlBackup";
-        private Button backupButton;
-        private Button restoreButton;
 
         public BackupForm()
         {
@@ -22,49 +20,46 @@ namespace ComputerShop.Forms
 
         private void BuildUI()
         {
-            UiHelper.StyleForm(this, "Backup", 640, 360);
+            UiHelper.StyleForm(this, "Backup", 520, 220);
 
-            Panel panel = new Panel();
-            panel.Dock = DockStyle.Fill;
-
-            Label folderLabel = UiHelper.CreateLabel("Folder: " + BackupFolder);
-            folderLabel.Location = new Point(24, 24);
-            panel.Controls.Add(folderLabel);
-
-            Label noteLabel = UiHelper.CreateLabel("Restart the application after a successful restore.");
-            noteLabel.Location = new Point(24, 56);
-            panel.Controls.Add(noteLabel);
-
-            backupButton = UiHelper.CreateButton("Backup");
-            backupButton.Location = new Point(24, 110);
-            backupButton.Width = 220;
+            Button backupButton = UiHelper.CreateButton("Backup");
+            backupButton.Location = new Point(40, 70);
+            backupButton.Width = 200;
             backupButton.Click += BackupButton_Click;
-            panel.Controls.Add(backupButton);
 
-            restoreButton = UiHelper.CreateButton("Restore");
-            restoreButton.Location = new Point(260, 110);
-            restoreButton.Width = 220;
+            Button restoreButton = UiHelper.CreateButton("Restore");
+            restoreButton.Location = new Point(270, 70);
+            restoreButton.Width = 200;
             restoreButton.Click += RestoreButton_Click;
-            panel.Controls.Add(restoreButton);
 
-            this.Controls.Add(panel);
-            this.Load += BackupForm_Load;
+            this.Controls.Add(backupButton);
+            this.Controls.Add(restoreButton);
         }
 
-        private void BackupForm_Load(object sender, EventArgs e)
+        private void BackupButton_Click(object sender, EventArgs e)
         {
             try
             {
-                Session.LoadPermissions();
-                if (!Session.IsAdmin)
+                if (!Directory.Exists(BackupFolder))
+                    Directory.CreateDirectory(BackupFolder);
+
+                string path = Path.Combine(
+                    BackupFolder,
+                    "ComputerShopDB_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bak");
+                SqlParameter pathParameter = new SqlParameter("@path", SqlDbType.NVarChar, 400);
+                pathParameter.Value = path;
+
+                using (SqlConnection connection = Db.GetConnection())
+                using (SqlCommand command = new SqlCommand(
+                    "BACKUP DATABASE ComputerShopDB TO DISK = @path WITH INIT", connection))
                 {
-                    UiHelper.ShowWarning("You do not have permission for this module.");
-                    this.Close();
-                    return;
+                    command.CommandTimeout = 0;
+                    command.Parameters.Add(pathParameter);
+                    connection.Open();
+                    command.ExecuteNonQuery();
                 }
 
-                backupButton.Enabled = true;
-                restoreButton.Enabled = true;
+                UiHelper.ShowInfo("Backup saved." + Environment.NewLine + path);
             }
             catch (Exception ex)
             {
@@ -72,61 +67,13 @@ namespace ComputerShop.Forms
             }
         }
 
-        private void BackupButton_Click(object sender, EventArgs e)
-        {
-            if (!Session.IsAdmin)
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
-            try
-            {
-                if (!EnsureBackupFolder())
-                    return;
-
-                string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                string path = Path.Combine(BackupFolder, "ComputerShopDB_" + stamp + ".bak");
-                SqlParameter pathParameter = new SqlParameter("@path", SqlDbType.NVarChar, 400);
-                pathParameter.Value = path;
-
-                using (SqlConnection connection = Db.GetConnection())
-                {
-                    connection.Open();
-                    ExecuteNonQuery(
-                        connection,
-                        "BACKUP DATABASE ComputerShopDB TO DISK = @path WITH INIT",
-                        pathParameter);
-                }
-
-                UiHelper.ShowInfo("Backup saved." + Environment.NewLine + path);
-            }
-            catch (Exception ex)
-            {
-                if (IsAccessDenied(ex))
-                    UiHelper.ShowWarning("NT Service\\MSSQLSERVER cannot write to C:\\SqlBackup.");
-                else
-                    UiHelper.ShowError(ex);
-            }
-        }
-
         private void RestoreButton_Click(object sender, EventArgs e)
         {
-            if (!Session.IsAdmin)
-            {
-                UiHelper.ShowWarning("You do not have permission for this action.");
-                return;
-            }
-
             OpenFileDialog dialog = new OpenFileDialog();
             dialog.Filter = "Backup file (*.bak)|*.bak";
-            dialog.Title = "Restore database";
             if (Directory.Exists(BackupFolder))
                 dialog.InitialDirectory = BackupFolder;
             if (dialog.ShowDialog(this) != DialogResult.OK)
-                return;
-
-            if (!UiHelper.Confirm("Do you want to restore the database from this backup?"))
                 return;
 
             try
@@ -143,47 +90,26 @@ namespace ComputerShop.Forms
         private void RestoreDatabase(string path)
         {
             SqlConnection.ClearAllPools();
-            using (SqlConnection connection = new SqlConnection(MasterConnectionString()))
+
+            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(
+                Db.GetConnection().ConnectionString);
+            builder.InitialCatalog = "master";
+
+            using (SqlConnection connection = new SqlConnection(builder.ConnectionString))
             {
                 connection.Open();
-                Exception failure = null;
+                ExecuteNonQuery(connection, "ALTER DATABASE ComputerShopDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
+
+                SqlParameter pathParameter = new SqlParameter("@path", SqlDbType.NVarChar, 400);
+                pathParameter.Value = path;
                 try
                 {
-                    ExecuteNonQuery(
-                        connection,
-                        "ALTER DATABASE ComputerShopDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
-
-                    SqlParameter pathParameter = new SqlParameter("@path", SqlDbType.NVarChar, 400);
-                    pathParameter.Value = path;
-                    ExecuteNonQuery(
-                        connection,
-                        "RESTORE DATABASE ComputerShopDB FROM DISK = @path",
-                        pathParameter);
-                }
-                catch (Exception ex)
-                {
-                    failure = ex;
+                    ExecuteNonQuery(connection, "RESTORE DATABASE ComputerShopDB FROM DISK = @path", pathParameter);
                 }
                 finally
                 {
-                    try
-                    {
-                        if (connection.State == System.Data.ConnectionState.Open)
-                        {
-                            ExecuteNonQuery(
-                                connection,
-                                "ALTER DATABASE ComputerShopDB SET MULTI_USER");
-                        }
-                    }
-                    catch (Exception multiEx)
-                    {
-                        if (failure == null)
-                            failure = multiEx;
-                    }
+                    ExecuteNonQuery(connection, "ALTER DATABASE ComputerShopDB SET MULTI_USER");
                 }
-
-                if (failure != null)
-                    throw failure;
             }
         }
 
@@ -199,66 +125,6 @@ namespace ComputerShop.Forms
                 }
                 command.ExecuteNonQuery();
             }
-        }
-
-        private string MasterConnectionString()
-        {
-            using (SqlConnection connection = Db.GetConnection())
-            {
-                SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(connection.ConnectionString);
-                builder.InitialCatalog = "master";
-                return builder.ConnectionString;
-            }
-        }
-
-        private bool EnsureBackupFolder()
-        {
-            try
-            {
-                if (!Directory.Exists(BackupFolder))
-                    Directory.CreateDirectory(BackupFolder);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                if (IsAccessDenied(ex))
-                {
-                    UiHelper.ShowWarning("NT Service\\MSSQLSERVER cannot write to C:\\SqlBackup.");
-                    return false;
-                }
-                throw;
-            }
-        }
-
-        private bool IsAccessDenied(Exception ex)
-        {
-            Exception current = ex;
-            while (current != null)
-            {
-                if (current is UnauthorizedAccessException)
-                    return true;
-
-                SqlException sqlEx = current as SqlException;
-                if (sqlEx != null)
-                {
-                    if (sqlEx.Number == 3201)
-                        return true;
-                    if (sqlEx.Message.IndexOf("Access is denied") >= 0)
-                        return true;
-                    if (sqlEx.Message.IndexOf("Operating system error 5") >= 0)
-                        return true;
-                    for (int i = 0; i < sqlEx.Errors.Count; i++)
-                    {
-                        if (sqlEx.Errors[i].Number == 3201)
-                            return true;
-                        if (sqlEx.Errors[i].Message.IndexOf("Access is denied") >= 0)
-                            return true;
-                    }
-                }
-
-                current = current.InnerException;
-            }
-            return false;
         }
     }
 }

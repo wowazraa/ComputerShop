@@ -15,12 +15,9 @@ namespace ComputerShop.Forms
         private TextBox phoneTextBox;
         private TextBox emailTextBox;
         private TextBox cityTextBox;
-        private CheckBox showInactiveCheckBox;
         private Button addButton;
         private Button updateButton;
         private Button deleteButton;
-        private Button clearButton;
-        private Button activateButton;
         private DataGridView grid;
         private int selectedId;
 
@@ -31,7 +28,7 @@ namespace ComputerShop.Forms
 
         private void BuildUI()
         {
-            UiHelper.StyleForm(this, "Customers", 1000, 640);
+            UiHelper.StyleForm(this, "Customers", 1000, 600);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
@@ -44,18 +41,10 @@ namespace ComputerShop.Forms
             emailTextBox = UiHelper.AddText(leftPanel, "Email", 100, ref y);
             cityTextBox = UiHelper.AddText(leftPanel, "City", 50, ref y);
 
-            showInactiveCheckBox = UiHelper.AddCheck(leftPanel, "Show inactive", 16, y);
-            showInactiveCheckBox.CheckedChanged += ShowInactiveCheckBox_CheckedChanged;
-            y += 36;
-
             addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
             updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
             y += 44;
             deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
-            clearButton = UiHelper.AddButton(leftPanel, "Clear", 178, y, ClearButton_Click);
-            y += 44;
-            activateButton = UiHelper.AddButton(leftPanel, "Activate", 16, y, ActivateButton_Click);
-            activateButton.Width = 312;
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
@@ -74,8 +63,9 @@ namespace ComputerShop.Forms
         {
             try
             {
-                Session.LoadPermissions();
-                ApplyPermissions();
+                addButton.Enabled = Session.Can("Insert");
+                updateButton.Enabled = Session.Can("Update");
+                deleteButton.Enabled = Session.Can("Delete");
                 LoadGrid();
             }
             catch (Exception ex)
@@ -84,25 +74,12 @@ namespace ComputerShop.Forms
             }
         }
 
-        private void ApplyPermissions()
-        {
-            addButton.Enabled = Session.Can("Insert");
-            updateButton.Enabled = Session.Can("Update");
-            deleteButton.Enabled = Session.Can("Delete");
-            activateButton.Enabled = Session.Can("Update");
-        }
-
         private void LoadGrid()
         {
-            SqlParameter activeParameter = new SqlParameter("@IsActive", SqlDbType.Bit);
-            activeParameter.Value = !showInactiveCheckBox.Checked;
-
             DataTable table = Db.GetTable(
-                "SELECT CustomerID, FirstName, LastName, Phone, Email, City, IsActive " +
-                "FROM dbo.Customers WHERE IsActive = @IsActive " +
-                "ORDER BY LastName, FirstName",
-                activeParameter);
-            UiHelper.FillGrid(grid, table, "CustomerID", "IsActive");
+                "SELECT CustomerID, FirstName, LastName, Phone, Email, City " +
+                "FROM dbo.Customers ORDER BY LastName, FirstName");
+            UiHelper.FillGrid(grid, table, "CustomerID");
             selectedId = 0;
         }
 
@@ -110,12 +87,8 @@ namespace ComputerShop.Forms
         {
             if (e.RowIndex < 0)
                 return;
-            FillFromRow(grid.Rows[e.RowIndex]);
-        }
 
-        private void FillFromRow(DataGridViewRow gridRow)
-        {
-            DataRowView view = gridRow.DataBoundItem as DataRowView;
+            DataRowView view = grid.Rows[e.RowIndex].DataBoundItem as DataRowView;
             if (view == null)
                 return;
 
@@ -128,25 +101,9 @@ namespace ComputerShop.Forms
             cityTextBox.Text = row["City"] == DBNull.Value ? "" : row["City"].ToString();
         }
 
-        private void ShowInactiveCheckBox_CheckedChanged(object sender, EventArgs e)
-        {
-            ClearInputs();
-            try
-            {
-                LoadGrid();
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
-        }
-
         private void AddButton_Click(object sender, EventArgs e)
         {
             if (!UiHelper.Allow("Insert"))
-                return;
-
-            if (!TryReadInputs())
                 return;
 
             try
@@ -156,11 +113,7 @@ namespace ComputerShop.Forms
                     "VALUES (@FirstName, @LastName, @Phone, @Email, @City)",
                     CreateParameters());
                 UiHelper.ShowInfo("Customer added.");
-                ClearInputs();
-                if (showInactiveCheckBox.Checked)
-                    showInactiveCheckBox.Checked = false;
-                else
-                    LoadGrid();
+                LoadGrid();
             }
             catch (Exception ex)
             {
@@ -170,30 +123,25 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId) || !TryReadInputs())
+            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId))
                 return;
 
             try
             {
                 SqlParameter idParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
                 idParameter.Value = selectedId;
-                SqlParameter[] parameters = CreateParameters();
-                SqlParameter[] allParameters = new SqlParameter[parameters.Length + 1];
-                for (int i = 0; i < parameters.Length; i++)
-                    allParameters[i] = parameters[i];
-                allParameters[parameters.Length] = idParameter;
+                SqlParameter[] values = CreateParameters();
+                SqlParameter[] allParameters = new SqlParameter[values.Length + 1];
+                for (int i = 0; i < values.Length; i++)
+                    allParameters[i] = values[i];
+                allParameters[values.Length] = idParameter;
 
                 Db.Execute(
                     "UPDATE dbo.Customers SET FirstName = @FirstName, LastName = @LastName, " +
-                    "Phone = @Phone, Email = @Email, City = @City " +
-                    "WHERE CustomerID = @CustomerID",
+                    "Phone = @Phone, Email = @Email, City = @City WHERE CustomerID = @CustomerID",
                     allParameters);
                 UiHelper.ShowInfo("Customer updated.");
-                int keepId = selectedId;
                 LoadGrid();
-                DataGridViewRow row = UiHelper.FindRow(grid, "CustomerID", keepId);
-                if (row != null)
-                    FillFromRow(row);
             }
             catch (Exception ex)
             {
@@ -206,178 +154,33 @@ namespace ComputerShop.Forms
             if (!UiHelper.Allow("Delete") || !UiHelper.NeedRow(selectedId))
                 return;
 
-            if (!SelectedIsActive())
-            {
-                UiHelper.ShowWarning("This customer is already inactive.");
-                return;
-            }
-
-            if (!UiHelper.Confirm("Do you want to deactivate this customer?"))
-                return;
-
             try
             {
                 SqlParameter idParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
                 idParameter.Value = selectedId;
-                Db.Execute(
-                    "UPDATE dbo.Customers SET IsActive = 0 WHERE CustomerID = @CustomerID",
-                    idParameter);
-                UiHelper.ShowInfo("Customer deactivated.");
-                ClearInputs();
+                Db.Execute("DELETE FROM dbo.Customers WHERE CustomerID = @CustomerID", idParameter);
+                UiHelper.ShowInfo("Customer deleted.");
                 LoadGrid();
             }
             catch (Exception ex)
             {
                 UiHelper.ShowError(ex);
             }
-        }
-
-        private void ActivateButton_Click(object sender, EventArgs e)
-        {
-            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId))
-                return;
-
-            if (SelectedIsActive())
-            {
-                UiHelper.ShowWarning("This customer is already active.");
-                return;
-            }
-
-            try
-            {
-                SqlParameter idParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
-                idParameter.Value = selectedId;
-                Db.Execute(
-                    "UPDATE dbo.Customers SET IsActive = 1 WHERE CustomerID = @CustomerID",
-                    idParameter);
-                UiHelper.ShowInfo("Customer activated.");
-                ClearInputs();
-                LoadGrid();
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
-            }
-        }
-
-        private void ClearButton_Click(object sender, EventArgs e)
-        {
-            ClearInputs();
-            grid.ClearSelection();
-            grid.CurrentCell = null;
-        }
-
-        private bool TryReadInputs()
-        {
-            firstNameTextBox.Text = firstNameTextBox.Text.Trim();
-            lastNameTextBox.Text = lastNameTextBox.Text.Trim();
-            phoneTextBox.Text = phoneTextBox.Text.Trim();
-            emailTextBox.Text = emailTextBox.Text.Trim();
-            cityTextBox.Text = cityTextBox.Text.Trim();
-
-            if (ContainsSemicolon(firstNameTextBox.Text) || ContainsSemicolon(lastNameTextBox.Text)
-                || ContainsSemicolon(phoneTextBox.Text) || ContainsSemicolon(emailTextBox.Text)
-                || ContainsSemicolon(cityTextBox.Text))
-            {
-                UiHelper.ShowWarning("The character ; is not allowed.");
-                return false;
-            }
-
-            if (firstNameTextBox.Text == "")
-            {
-                UiHelper.ShowWarning("First name is required.");
-                return false;
-            }
-
-            if (lastNameTextBox.Text == "")
-            {
-                UiHelper.ShowWarning("Last name is required.");
-                return false;
-            }
-
-            if (!IsValidPhone(phoneTextBox.Text))
-            {
-                UiHelper.ShowWarning("Phone must be 11 digits and start with 0.");
-                return false;
-            }
-
-            if (!IsValidEmail(emailTextBox.Text))
-            {
-                UiHelper.ShowWarning("Email is not valid.");
-                return false;
-            }
-
-            return true;
         }
 
         private SqlParameter[] CreateParameters()
         {
             SqlParameter firstName = new SqlParameter("@FirstName", SqlDbType.NVarChar, 50);
-            firstName.Value = firstNameTextBox.Text;
+            firstName.Value = firstNameTextBox.Text.Trim();
             SqlParameter lastName = new SqlParameter("@LastName", SqlDbType.NVarChar, 50);
-            lastName.Value = lastNameTextBox.Text;
+            lastName.Value = lastNameTextBox.Text.Trim();
             SqlParameter phone = new SqlParameter("@Phone", SqlDbType.VarChar, 11);
-            phone.Value = phoneTextBox.Text;
+            phone.Value = phoneTextBox.Text.Trim();
             SqlParameter email = new SqlParameter("@Email", SqlDbType.NVarChar, 100);
-            email.Value = emailTextBox.Text == "" ? (object)DBNull.Value : emailTextBox.Text;
+            email.Value = emailTextBox.Text.Trim() == "" ? (object)DBNull.Value : emailTextBox.Text.Trim();
             SqlParameter city = new SqlParameter("@City", SqlDbType.NVarChar, 50);
-            city.Value = cityTextBox.Text == "" ? (object)DBNull.Value : cityTextBox.Text;
+            city.Value = cityTextBox.Text.Trim() == "" ? (object)DBNull.Value : cityTextBox.Text.Trim();
             return new SqlParameter[] { firstName, lastName, phone, email, city };
-        }
-
-        private bool SelectedIsActive()
-        {
-            if (grid.SelectedRows.Count == 0)
-                return false;
-            DataRowView view = grid.SelectedRows[0].DataBoundItem as DataRowView;
-            if (view == null)
-                return false;
-            return Convert.ToBoolean(view["IsActive"]);
-        }
-
-        private void ClearInputs()
-        {
-            selectedId = 0;
-            firstNameTextBox.Clear();
-            lastNameTextBox.Clear();
-            phoneTextBox.Clear();
-            emailTextBox.Clear();
-            cityTextBox.Clear();
-        }
-
-        private bool ContainsSemicolon(string text)
-        {
-            return text.IndexOf(';') >= 0;
-        }
-
-        private bool IsValidPhone(string phone)
-        {
-            if (phone.Length != 11)
-                return false;
-            if (phone[0] != '0')
-                return false;
-            for (int i = 0; i < phone.Length; i++)
-            {
-                if (phone[i] < '0' || phone[i] > '9')
-                    return false;
-            }
-            return true;
-        }
-
-        private bool IsValidEmail(string email)
-        {
-            if (email == "")
-                return true;
-
-            int at = email.IndexOf('@');
-            if (at <= 0)
-                return false;
-            int dot = email.LastIndexOf('.');
-            if (dot < at + 2)
-                return false;
-            if (dot >= email.Length - 1)
-                return false;
-            return true;
         }
     }
 }

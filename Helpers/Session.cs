@@ -1,7 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
-using ComputerShop.Data;
 
 namespace ComputerShop.Helpers
 {
@@ -29,39 +27,8 @@ namespace ComputerShop.Helpers
             canDelete = Convert.ToBoolean(row["CanDelete"]);
         }
 
-        public static void LoadPermissions()
-        {
-            SqlParameter userIdParameter = new SqlParameter("@UserID", SqlDbType.Int);
-            userIdParameter.Value = UserID;
-
-            DataTable table = Db.GetTable(
-                "SELECT IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete " +
-                "FROM dbo.Users WHERE UserID = @UserID AND IsActive = 1",
-                userIdParameter);
-
-            if (table.Rows.Count == 0)
-            {
-                IsAdmin = false;
-                canRead = false;
-                canInsert = false;
-                canUpdate = false;
-                canDelete = false;
-                return;
-            }
-
-            DataRow row = table.Rows[0];
-            IsAdmin = Convert.ToBoolean(row["IsAdmin"]);
-            canRead = Convert.ToBoolean(row["CanRead"]);
-            canInsert = Convert.ToBoolean(row["CanInsert"]);
-            canUpdate = Convert.ToBoolean(row["CanUpdate"]);
-            canDelete = Convert.ToBoolean(row["CanDelete"]);
-        }
-
         public static bool Can(string action)
         {
-            if (action == null || action == "")
-                return false;
-
             if (IsAdmin)
                 return true;
 

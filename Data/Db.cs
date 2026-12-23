@@ -40,17 +40,6 @@ namespace ComputerShop.Data
             }
         }
 
-        public static object ExecuteScalar(string sql, params SqlParameter[] parameters)
-        {
-            using (SqlConnection connection = GetConnection())
-            using (SqlCommand command = new SqlCommand(sql, connection))
-            {
-                AddParameters(command, parameters);
-                connection.Open();
-                return command.ExecuteScalar();
-            }
-        }
-
         private static void AddParameters(SqlCommand command, SqlParameter[] parameters)
         {
             if (parameters == null)
