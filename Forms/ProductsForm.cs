@@ -153,9 +153,9 @@ namespace ComputerShop.Forms
                 deleteButton.Enabled = Session.Can("Delete");
                 LoadGrid();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                UiHelper.ShowError(ex);
+                UiHelper.ShowWarning("Cannot delete this product because it has sales records.");
             }
         }
 
@@ -283,6 +283,24 @@ namespace ComputerShop.Forms
             }
 
             return true;
+        }
+
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // ProductsForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "ProductsForm";
+            this.Load += new System.EventHandler(this.ProductsForm_Load_1);
+            this.ResumeLayout(false);
+
+        }
+
+        private void ProductsForm_Load_1(object sender, EventArgs e)
+        {
+
         }
     }
 }

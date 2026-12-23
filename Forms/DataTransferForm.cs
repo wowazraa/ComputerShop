@@ -190,5 +190,23 @@ namespace ComputerShop.Forms
                 return "";
             return value.ToString();
         }
+
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // DataTransferForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "DataTransferForm";
+            this.Load += new System.EventHandler(this.DataTransferForm_Load_1);
+            this.ResumeLayout(false);
+
+        }
+
+        private void DataTransferForm_Load_1(object sender, EventArgs e)
+        {
+
+        }
     }
 }

@@ -97,5 +97,23 @@ namespace ComputerShop.Forms
                 UiHelper.ShowError(ex);
             }
         }
+        S
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // LoginForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "LoginForm";
+            this.Load += new System.EventHandler(this.LoginForm_Load_1);
+            this.ResumeLayout(false);
+
+        }
+
+        private void LoginForm_Load_1(object sender, EventArgs e)
+        {
+
+        }
     }
 }

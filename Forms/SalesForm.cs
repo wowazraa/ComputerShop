@@ -272,5 +272,23 @@ namespace ComputerShop.Forms
                 UiHelper.ShowError(ex);
             }
         }
+
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // SalesForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "SalesForm";
+            this.Load += new System.EventHandler(this.SalesForm_Load_1);
+            this.ResumeLayout(false);
+
+        }
+
+        private void SalesForm_Load_1(object sender, EventArgs e)
+        {
+
+        }
     }
 }

@@ -308,5 +308,23 @@ namespace ComputerShop.Forms
                 return DBNull.Value;
             return text.Trim();
         }
+
+        private void InitializeComponent()
+        {
+            this.SuspendLayout();
+            // 
+            // ReportsForm
+            // 
+            this.ClientSize = new System.Drawing.Size(284, 261);
+            this.Name = "ReportsForm";
+            this.Load += new System.EventHandler(this.ReportsForm_Load);
+            this.ResumeLayout(false);
+
+        }
+
+        private void ReportsForm_Load(object sender, EventArgs e)
+        {
+
+        }
     }
 }
