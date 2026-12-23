@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Windows.Forms;
 using ComputerShop.Data;
@@ -29,7 +28,9 @@ namespace ComputerShop.Forms
             Panel content = new Panel();
             content.Dock = DockStyle.Fill;
 
-            Label userLabel = UiHelper.CreateLabel("User name");
+            Label userLabel = new Label();
+            userLabel.Text = "User name";
+            userLabel.AutoSize = true;
             userLabel.Location = new Point(36, 24);
 
             userNameTextBox = new TextBox();
@@ -37,7 +38,9 @@ namespace ComputerShop.Forms
             userNameTextBox.Size = new Size(350, 28);
             userNameTextBox.MaxLength = 30;
 
-            Label passwordLabel = UiHelper.CreateLabel("Password");
+            Label passwordLabel = new Label();
+            passwordLabel.Text = "Password";
+            passwordLabel.AutoSize = true;
             passwordLabel.Location = new Point(36, 92);
 
             passwordTextBox = new TextBox();
@@ -46,8 +49,10 @@ namespace ComputerShop.Forms
             passwordTextBox.MaxLength = 50;
             passwordTextBox.PasswordChar = '*';
 
-            loginButton = UiHelper.CreateButton("Log In");
+            loginButton = new Button();
+            loginButton.Text = "Log In";
             loginButton.Location = new Point(36, 164);
+            loginButton.Size = new Size(160, 32);
             loginButton.Click += LoginButton_Click;
 
             content.Controls.Add(userLabel);
@@ -70,17 +75,11 @@ namespace ComputerShop.Forms
         {
             try
             {
-                SqlParameter userParameter = new SqlParameter("@UserName", SqlDbType.NVarChar, 30);
-                userParameter.Value = userNameTextBox.Text;
-                SqlParameter passwordParameter = new SqlParameter("@Password", SqlDbType.NVarChar, 50);
-                passwordParameter.Value = passwordTextBox.Text;
-
                 DataTable table = Db.GetTable(
                     "SELECT UserID, UserName, FullName, IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete " +
-                    "FROM dbo.Users " +
-                    "WHERE UserName = @UserName AND Password = @Password",
-                    userParameter,
-                    passwordParameter);
+                    "FROM dbo.Users WHERE UserName = @UserName AND Password = @Password",
+                    Db.P("@UserName", userNameTextBox.Text.Trim()),
+                    Db.P("@Password", passwordTextBox.Text));
 
                 if (table.Rows.Count == 0)
                 {

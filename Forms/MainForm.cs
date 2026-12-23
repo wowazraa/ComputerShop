@@ -57,8 +57,10 @@ namespace ComputerShop.Forms
             bottomPanel.Dock = DockStyle.Bottom;
             bottomPanel.Height = 64;
 
-            Button logOutButton = UiHelper.CreateButton("Log Out");
+            Button logOutButton = new Button();
+            logOutButton.Text = "Log Out";
             logOutButton.Location = new Point(24, 14);
+            logOutButton.Size = new Size(160, 32);
             logOutButton.Click += LogOutButton_Click;
             bottomPanel.Controls.Add(logOutButton);
 
@@ -70,7 +72,8 @@ namespace ComputerShop.Forms
 
         private Button MakeMenuButton(string text, int column, int row, TableLayoutPanel table, EventHandler click)
         {
-            Button button = UiHelper.CreateButton(text);
+            Button button = new Button();
+            button.Text = text;
             button.Dock = DockStyle.Fill;
             button.Margin = new Padding(8);
             button.Click += click;
@@ -93,6 +96,7 @@ namespace ComputerShop.Forms
 
         private void ApplyPermissions()
         {
+            // staff can open the data screens. Only Admin can open Users and Backup.
             customersButton.Enabled = Session.Can("Read");
             productsButton.Enabled = Session.Can("Read");
             salesButton.Enabled = Session.Can("Read");

@@ -24,19 +24,23 @@ namespace ComputerShop.Forms
         {
             UiHelper.StyleForm(this, "Data Transfer", 360, 220);
 
-            Label headerLabel = UiHelper.CreateLabel("FirstName;LastName;Phone;Email;City");
+            Label headerLabel = new Label();
+            headerLabel.Text = "FirstName;LastName;Phone;Email;City";
+            headerLabel.AutoSize = true;
             headerLabel.Location = new Point(24, 24);
             this.Controls.Add(headerLabel);
 
-            importButton = UiHelper.CreateButton("Import");
+            importButton = new Button();
+            importButton.Text = "Import";
             importButton.Location = new Point(24, 70);
-            importButton.Width = 300;
+            importButton.Size = new Size(300, 32);
             importButton.Click += ImportButton_Click;
             this.Controls.Add(importButton);
 
-            exportButton = UiHelper.CreateButton("Export");
+            exportButton = new Button();
+            exportButton.Text = "Export";
             exportButton.Location = new Point(24, 118);
-            exportButton.Width = 300;
+            exportButton.Size = new Size(300, 32);
             exportButton.Click += ExportButton_Click;
             this.Controls.Add(exportButton);
 
@@ -96,10 +100,10 @@ namespace ComputerShop.Forms
             int added = 0;
             int skipped = 0;
 
-            using (StreamReader reader = new StreamReader(path, Encoding.UTF8, true))
+            using (StreamReader reader = new StreamReader(path, Encoding.UTF8))
             {
                 string header = reader.ReadLine();
-                if (header == null || header.Trim().TrimStart('\uFEFF') != "FirstName;LastName;Phone;Email;City")
+                if (header == null || header.Trim() != "FirstName;LastName;Phone;Email;City")
                     return "The file header is not valid.";
 
                 string line;
@@ -124,28 +128,36 @@ namespace ComputerShop.Forms
             if (parts.Length != 5)
                 return false;
 
+            string firstName = parts[0].Trim();
+            string lastName = parts[1].Trim();
+            string phone = parts[2].Trim();
+            string email = parts[3].Trim();
+            string city = parts[4].Trim();
+            long phoneNumber;
+
+            if (firstName == "" || lastName == "")
+                return false;
+            if (phone.Length != 11 || phone[0] != '0' || !long.TryParse(phone, out phoneNumber))
+                return false;
+
             try
             {
-                SqlParameter firstName = new SqlParameter("@FirstName", SqlDbType.NVarChar, 50);
-                firstName.Value = parts[0].Trim();
-                SqlParameter lastName = new SqlParameter("@LastName", SqlDbType.NVarChar, 50);
-                lastName.Value = parts[1].Trim();
-                SqlParameter phone = new SqlParameter("@Phone", SqlDbType.VarChar, 11);
-                phone.Value = parts[2].Trim();
-                SqlParameter email = new SqlParameter("@Email", SqlDbType.NVarChar, 100);
-                email.Value = parts[3].Trim() == "" ? (object)DBNull.Value : parts[3].Trim();
-                SqlParameter city = new SqlParameter("@City", SqlDbType.NVarChar, 50);
-                city.Value = parts[4].Trim() == "" ? (object)DBNull.Value : parts[4].Trim();
-
                 Db.Execute(
                     "INSERT INTO dbo.Customers (FirstName, LastName, Phone, Email, City) " +
                     "VALUES (@FirstName, @LastName, @Phone, @Email, @City)",
-                    firstName, lastName, phone, email, city);
+                    Db.P("@FirstName", firstName),
+                    Db.P("@LastName", lastName),
+                    Db.P("@Phone", phone),
+                    Db.P("@Email", email == "" ? (object)DBNull.Value : email),
+                    Db.P("@City", city == "" ? (object)DBNull.Value : city));
                 return true;
             }
-            catch (SqlException)
+            catch (SqlException ex)
             {
-                return false;
+                // Same phone already exists, or the row broke a table rule.
+                if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("duplicate") || ex.Message.Contains("CHECK"))
+                    return false;
+                throw;
             }
         }
 
@@ -154,7 +166,7 @@ namespace ComputerShop.Forms
             DataTable table = Db.GetTable(
                 "SELECT FirstName, LastName, Phone, Email, City FROM dbo.Customers ORDER BY LastName, FirstName");
 
-            using (StreamWriter writer = new StreamWriter(path, false, new UTF8Encoding(true)))
+            using (StreamWriter writer = new StreamWriter(path, false, Encoding.UTF8))
             {
                 writer.WriteLine("FirstName;LastName;Phone;Email;City");
                 for (int i = 0; i < table.Rows.Count; i++)

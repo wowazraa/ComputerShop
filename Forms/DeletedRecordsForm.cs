@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Drawing;
 using System.Windows.Forms;
 using ComputerShop.Data;
 using ComputerShop.Helpers;
@@ -40,10 +39,7 @@ namespace ComputerShop.Forms
                     "DeletedBy AS [Deleted By], DeletedAt AS [Deleted At] " +
                     "FROM dbo.DeletedRecords ORDER BY DeletedAt DESC");
                 grid.DataSource = table;
-                UiHelper.HideColumns(grid, "DeletedID");
-                grid.ClearSelection();
-                if (grid.Rows.Count > 0)
-                    grid.CurrentCell = null;
+                grid.Columns["DeletedID"].Visible = false;
             }
             catch (Exception ex)
             {

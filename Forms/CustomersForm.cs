@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Windows.Forms;
 using ComputerShop.Data;
@@ -34,17 +33,93 @@ namespace ComputerShop.Forms
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 360;
 
-            int y = 16;
-            firstNameTextBox = UiHelper.AddText(leftPanel, "First name", 50, ref y);
-            lastNameTextBox = UiHelper.AddText(leftPanel, "Last name", 50, ref y);
-            phoneTextBox = UiHelper.AddText(leftPanel, "Phone", 11, ref y);
-            emailTextBox = UiHelper.AddText(leftPanel, "Email", 100, ref y);
-            cityTextBox = UiHelper.AddText(leftPanel, "City", 50, ref y);
+            Label firstNameLabel = new Label();
+            firstNameLabel.Text = "First name";
+            firstNameLabel.AutoSize = true;
+            firstNameLabel.Location = new Point(16, 16);
+            leftPanel.Controls.Add(firstNameLabel);
 
-            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
-            y += 44;
-            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            firstNameTextBox = new TextBox();
+            firstNameTextBox.Location = new Point(16, 38);
+            firstNameTextBox.Width = 320;
+            firstNameTextBox.MaxLength = 50;
+            leftPanel.Controls.Add(firstNameTextBox);
+
+            Label lastNameLabel = new Label();
+            lastNameLabel.Text = "Last name";
+            lastNameLabel.AutoSize = true;
+            lastNameLabel.Location = new Point(16, 70);
+            leftPanel.Controls.Add(lastNameLabel);
+
+            lastNameTextBox = new TextBox();
+            lastNameTextBox.Location = new Point(16, 92);
+            lastNameTextBox.Width = 320;
+            lastNameTextBox.MaxLength = 50;
+            leftPanel.Controls.Add(lastNameTextBox);
+
+            Label phoneLabel = new Label();
+            phoneLabel.Text = "Phone";
+            phoneLabel.AutoSize = true;
+            phoneLabel.Location = new Point(16, 124);
+            leftPanel.Controls.Add(phoneLabel);
+
+            phoneTextBox = new TextBox();
+            phoneTextBox.Location = new Point(16, 146);
+            phoneTextBox.Width = 320;
+            phoneTextBox.MaxLength = 11;
+            leftPanel.Controls.Add(phoneTextBox);
+
+            Label emailLabel = new Label();
+            emailLabel.Text = "Email";
+            emailLabel.AutoSize = true;
+            emailLabel.Location = new Point(16, 178);
+            leftPanel.Controls.Add(emailLabel);
+
+            emailTextBox = new TextBox();
+            emailTextBox.Location = new Point(16, 200);
+            emailTextBox.Width = 320;
+            emailTextBox.MaxLength = 100;
+            leftPanel.Controls.Add(emailTextBox);
+
+            Label cityLabel = new Label();
+            cityLabel.Text = "City";
+            cityLabel.AutoSize = true;
+            cityLabel.Location = new Point(16, 232);
+            leftPanel.Controls.Add(cityLabel);
+
+            cityTextBox = new TextBox();
+            cityTextBox.Location = new Point(16, 254);
+            cityTextBox.Width = 320;
+            cityTextBox.MaxLength = 50;
+            leftPanel.Controls.Add(cityTextBox);
+
+            addButton = new Button();
+            addButton.Text = "Add";
+            addButton.Location = new Point(16, 300);
+            addButton.Size = new Size(150, 32);
+            addButton.Click += AddButton_Click;
+            leftPanel.Controls.Add(addButton);
+
+            updateButton = new Button();
+            updateButton.Text = "Update";
+            updateButton.Location = new Point(178, 300);
+            updateButton.Size = new Size(150, 32);
+            updateButton.Click += UpdateButton_Click;
+            leftPanel.Controls.Add(updateButton);
+
+            deleteButton = new Button();
+            deleteButton.Text = "Delete";
+            deleteButton.Location = new Point(16, 344);
+            deleteButton.Size = new Size(150, 32);
+            deleteButton.Click += DeleteButton_Click;
+            leftPanel.Controls.Add(deleteButton);
+
+            Button clearButton = new Button();
+            clearButton.Text = "Clear";
+            clearButton.Location = new Point(178, 344);
+            clearButton.Size = new Size(150, 32);
+            clearButton.Click += ClearButton_Click;
+            leftPanel.Controls.Add(clearButton);
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
@@ -79,8 +154,25 @@ namespace ComputerShop.Forms
             DataTable table = Db.GetTable(
                 "SELECT CustomerID, FirstName, LastName, Phone, Email, City " +
                 "FROM dbo.Customers ORDER BY LastName, FirstName");
-            UiHelper.FillGrid(grid, table, "CustomerID");
+            grid.DataSource = table;
+            grid.Columns["CustomerID"].Visible = false;
             selectedId = 0;
+            ClearFields();
+        }
+
+        private void ClearFields()
+        {
+            firstNameTextBox.Clear();
+            lastNameTextBox.Clear();
+            phoneTextBox.Clear();
+            emailTextBox.Clear();
+            cityTextBox.Clear();
+        }
+
+        private void ClearButton_Click(object sender, EventArgs e)
+        {
+            selectedId = 0;
+            ClearFields();
         }
 
         private void Grid_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -103,7 +195,7 @@ namespace ComputerShop.Forms
 
         private void AddButton_Click(object sender, EventArgs e)
         {
-            if (!UiHelper.Allow("Insert"))
+            if (!UiHelper.Allow("Insert") || !CheckCustomer())
                 return;
 
             try
@@ -111,7 +203,11 @@ namespace ComputerShop.Forms
                 Db.Execute(
                     "INSERT INTO dbo.Customers (FirstName, LastName, Phone, Email, City) " +
                     "VALUES (@FirstName, @LastName, @Phone, @Email, @City)",
-                    CreateParameters());
+                    Db.P("@FirstName", firstNameTextBox.Text.Trim()),
+                    Db.P("@LastName", lastNameTextBox.Text.Trim()),
+                    Db.P("@Phone", phoneTextBox.Text.Trim()),
+                    Db.P("@Email", EmptyToNull(emailTextBox.Text)),
+                    Db.P("@City", EmptyToNull(cityTextBox.Text)));
                 UiHelper.ShowInfo("Customer added.");
                 LoadGrid();
             }
@@ -123,23 +219,20 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId))
+            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId) || !CheckCustomer())
                 return;
 
             try
             {
-                SqlParameter idParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
-                idParameter.Value = selectedId;
-                SqlParameter[] values = CreateParameters();
-                SqlParameter[] allParameters = new SqlParameter[values.Length + 1];
-                for (int i = 0; i < values.Length; i++)
-                    allParameters[i] = values[i];
-                allParameters[values.Length] = idParameter;
-
                 Db.Execute(
                     "UPDATE dbo.Customers SET FirstName = @FirstName, LastName = @LastName, " +
                     "Phone = @Phone, Email = @Email, City = @City WHERE CustomerID = @CustomerID",
-                    allParameters);
+                    Db.P("@FirstName", firstNameTextBox.Text.Trim()),
+                    Db.P("@LastName", lastNameTextBox.Text.Trim()),
+                    Db.P("@Phone", phoneTextBox.Text.Trim()),
+                    Db.P("@Email", EmptyToNull(emailTextBox.Text)),
+                    Db.P("@City", EmptyToNull(cityTextBox.Text)),
+                    Db.P("@CustomerID", selectedId));
                 UiHelper.ShowInfo("Customer updated.");
                 LoadGrid();
             }
@@ -154,11 +247,14 @@ namespace ComputerShop.Forms
             if (!UiHelper.Allow("Delete") || !UiHelper.NeedRow(selectedId))
                 return;
 
+            if (!UiHelper.Confirm("Delete this customer?"))
+                return;
+
             try
             {
-                SqlParameter idParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
-                idParameter.Value = selectedId;
-                Db.Execute("DELETE FROM dbo.Customers WHERE CustomerID = @CustomerID", idParameter);
+                Db.Execute(
+                    "DELETE FROM dbo.Customers WHERE CustomerID = @CustomerID",
+                    Db.P("@CustomerID", selectedId));
                 UiHelper.ShowInfo("Customer deleted.");
                 LoadGrid();
             }
@@ -168,19 +264,30 @@ namespace ComputerShop.Forms
             }
         }
 
-        private SqlParameter[] CreateParameters()
+        private bool CheckCustomer()
         {
-            SqlParameter firstName = new SqlParameter("@FirstName", SqlDbType.NVarChar, 50);
-            firstName.Value = firstNameTextBox.Text.Trim();
-            SqlParameter lastName = new SqlParameter("@LastName", SqlDbType.NVarChar, 50);
-            lastName.Value = lastNameTextBox.Text.Trim();
-            SqlParameter phone = new SqlParameter("@Phone", SqlDbType.VarChar, 11);
-            phone.Value = phoneTextBox.Text.Trim();
-            SqlParameter email = new SqlParameter("@Email", SqlDbType.NVarChar, 100);
-            email.Value = emailTextBox.Text.Trim() == "" ? (object)DBNull.Value : emailTextBox.Text.Trim();
-            SqlParameter city = new SqlParameter("@City", SqlDbType.NVarChar, 50);
-            city.Value = cityTextBox.Text.Trim() == "" ? (object)DBNull.Value : cityTextBox.Text.Trim();
-            return new SqlParameter[] { firstName, lastName, phone, email, city };
+            if (firstNameTextBox.Text.Trim() == "" || lastNameTextBox.Text.Trim() == "")
+            {
+                UiHelper.ShowWarning("Please fill in first name and last name.");
+                return false;
+            }
+
+            string phone = phoneTextBox.Text.Trim();
+            long phoneNumber;
+            if (phone.Length != 11 || phone[0] != '0' || !long.TryParse(phone, out phoneNumber))
+            {
+                UiHelper.ShowWarning("Phone must be 11 digits and start with 0.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private object EmptyToNull(string text)
+        {
+            if (text.Trim() == "")
+                return DBNull.Value;
+            return text.Trim();
         }
     }
 }

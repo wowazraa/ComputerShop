@@ -27,7 +27,7 @@ The shop needs these records:
 
 A customer, a product, or a user is deleted with `DELETE`. SQL Server blocks that delete when a sale or a service job still uses the row. The Admin account cannot be deleted.
 
-A sale stores the unit price of that sale. The screen total is quantity times that price. The `Sales` table has no total column.
+A sale stores the unit price of that sale. The sales grid and the sales report show quantity times that price. The `Sales` table has no total column.
 
 Two people are in the sample data. `Admin` can do everything. `staff` can look and add, but cannot update or delete.
 
@@ -166,7 +166,7 @@ Primary keys are underlined. Foreign keys are marked FK.
 
 **Third normal form.** A column depends on the key, not on another non-key column. The city belongs to the customer, so it stays in `Customers`. The product name and the catalog price belong to the product, so they stay in `Products`.
 
-`Sales.UnitPrice` is still stored on the sale. It is the price written when the sale is saved. If the shop changes `Products.UnitPrice` later, the old sale keeps the price that was stored on it until that sale is updated. That value is a fact about the sale, so it does not break third normal form. The screen and the sales report multiply `Quantity` by `UnitPrice`. There is no `TotalPrice` column to keep in step with those two numbers.
+`Sales.UnitPrice` is still stored on the sale. When a sale is added, the program writes the current `Products.UnitPrice`. When a sale is updated and the product stays the same, the old sale price stays. If the product changes, the program writes the new product's current price. If the shop changes the catalog price later, an old sale keeps the price that was stored on it. That value is a fact about the sale, so it does not break third normal form. The sales grid and the sales report multiply `Quantity` by `UnitPrice`. There is no `TotalPrice` column to keep in step with those two numbers.
 
 ## 7. Tables
 
@@ -178,7 +178,7 @@ Primary keys are underlined. Foreign keys are marked FK.
 
 `Sales` stores the customer, the product, the employee, the quantity, the unit price of that sale, and the sale date.
 
-`ServiceRecords` stores the customer, the employee, the device name, an optional serial number, the fault text, the warranty flag, the status, the fee, the received date, and the delivery date. The status is Waiting, In Progress, Completed, or Delivered. A new job starts as Waiting.
+`ServiceRecords` stores the customer, the employee, the device name, an optional serial number, the fault text, the warranty flag, the status, the fee, the received date, and the delivery date. The status is Waiting, In Progress, Completed, or Delivered. A new job starts as Waiting. The Status box is used when a job is updated.
 
 `DeletedRecords` stores the table name (`Sales` or `ServiceRecords`), the old id, a short text, the user name of the person who deleted it, and the time.
 
@@ -186,7 +186,9 @@ Primary keys are underlined. Foreign keys are marked FK.
 
 - Every table has an identity primary key.
 - Defaults: permission bits and `IsAdmin` are 0, `Stock` is 0, `Quantity` is 1, `SaleDate` and `ReceivedDate` and `DeletedAt` are `GETDATE()`, `Status` is Waiting, `ServiceFee` is 0, `IsUnderWarranty` is 0.
-- `Users.UserName` is unique and at least 3 characters. `Password` is `NVARCHAR(50)`.
+- `Users.UserName` is unique and at least 3 characters. `Password` is `NVARCHAR(50)` and cannot be empty. `FullName` cannot be empty.
+- Customer first name and last name cannot be empty. Product name and brand cannot be empty. Device name and fault text cannot be empty.
+- Customer first name, last name, email, and city cannot contain a semicolon, because the CSV file uses a semicolon.
 - If a user is not allowed to read, that user also cannot insert, update, or delete.
 - If `IsAdmin` is 1, all four permission bits are 1.
 - `Customers.Phone` is unique. It must be 11 digits and start with 0.
@@ -210,9 +212,9 @@ The unique phone, the unique user name, and the unique brand plus product name a
 
 ## 10. Triggers
 
-`trg_Sales_Stock` runs after a sale is inserted or updated. It takes the new quantity, subtracts the old quantity when this is an update, and subtracts that difference from `Products.Stock`. A new sale lowers the stock by the sold quantity. Changing the quantity lowers or raises the stock by the difference. Changing the product returns the quantity to the old product and takes it from the new one. `Stock` cannot go below 0 because of the check constraint. If a sale would make the stock negative, SQL Server rejects the save.
+`trg_Sales_Stock` runs after a sale is inserted or updated. On an update it first adds the old quantities back to the old products. Then it subtracts the new quantities from the new products. The quantities are summed by `ProductID`, so one command can change more than one sale. A new sale only does the second step, because there is no old row. Changing the quantity or the product is handled by those two steps. `Stock` cannot go below 0 because of the check constraint. If a sale would make the stock negative, SQL Server rejects the save.
 
-`trg_Sales_Delete` runs instead of a delete on `Sales`. It adds the sold quantity back to the product, then deletes the sale. It does not write the archive row.
+`trg_Sales_Delete` runs instead of a delete on `Sales`. It adds the sold quantities back to the products, then deletes the sales. The quantities are summed by `ProductID`. It does not write the archive row.
 
 `trg_Service_Status` runs after an update of `ServiceRecords`. If the status really changed and the new status is Delivered, it sets `DeliveryDate` to `GETDATE()`. If the status changed to anything else, it sets `DeliveryDate` to null. The service screen never writes `DeliveryDate`.
 
@@ -220,7 +222,7 @@ The unique phone, the unique user name, and the unique brand plus product name a
 
 There are two stored procedures.
 
-`sp_SearchCustomers` takes an optional first name and last name. It lists customers whose names start with the typed text. Empty text means that part is not filtered.
+`sp_SearchCustomers` takes an optional first name and last name. If a name is empty, the procedure sets it to `''`. Then `LIKE '%'` keeps that part unfiltered.
 
 `sp_SalesReport` takes a start date, an end date, and optional first and last names. It lists sales in that date range. The total in the result is `Quantity * UnitPrice`. It is calculated in the query. It is not a column in the table.
 
@@ -244,15 +246,15 @@ Each action button is disabled when the right is missing, and the click handler 
 
 `staff` has read and insert. Update, Delete, Deleted Records, Users, and Backup stay disabled. `Admin` has every right.
 
-On the Users screen the Admin account cannot be deleted, and its user name and permission bits cannot be changed. If Read is off, Insert, Update, and Delete must also be off. The table `CHECK` rejects any other combination. A repeated user name is rejected.
+On the Users screen the Admin account cannot be deleted, and its permission bits cannot be changed. Update does not change the user name. If Read is off, Insert, Update, and Delete must also be off. The table `CHECK` rejects any other combination. A repeated user name is rejected. After a row is selected, a new user can still be added by typing a different user name.
 
 ## 13. How delete, import, and backup behave
 
 Customer, product, and user Delete runs `DELETE`. If a sale or a service job still uses that row, SQL Server rejects the delete and the screen shows the error. The Admin account cannot be deleted.
 
-Deleting a sale or a service job first inserts one row into `DeletedRecords`, then deletes the business row. `DeletedBy` is the login name. A direct `DELETE` in SSMS does not write that archive row. For a sale, the delete trigger still returns the stock.
+Deleting a sale or a service job inserts one row into `DeletedRecords` and then deletes the business row. Both commands run in one transaction. If the delete fails, the archive row is not kept. `DeletedBy` is the login name. A direct `DELETE` in SSMS does not write that archive row. For a sale, the delete trigger still returns the stock.
 
-CSV files use a semicolon. The header must be exactly `FirstName;LastName;Phone;Email;City`. Import needs insert permission. Values are trimmed. An empty email is stored as null. Empty lines are ignored. A row that breaks a table rule is skipped. One bad row does not stop the other rows. The message is "X added, Y skipped." A wrong header imports nothing. Export needs read permission and writes the customers in the same format. `SampleData/customers.csv` has one new valid row, one row with the existing phone `05321110001`, and one row whose phone does not start with 0.
+CSV files use a semicolon. The header must be exactly `FirstName;LastName;Phone;Email;City`. Import needs insert permission. Values are trimmed. An empty email is stored as null. Empty lines are ignored. A row that is too long for a column, or that breaks a table rule, is skipped. One bad row does not stop the other rows. The message is "X added, Y skipped." If the database connection fails, the import stops and the error is shown. A wrong header imports nothing. Export needs read permission and writes the customers in the same format. `SampleData/customers.csv` has one new valid row, one row with the existing phone `05321110001`, and one row whose phone does not start with 0.
 
 Backup and Restore are for the admin. The program creates `C:\SqlBackup` if it is missing. If the folder cannot be created or SQL Server cannot write the file, the screen shows the error message. The backup command is `BACKUP DATABASE ComputerShopDB TO DISK = @path WITH INIT`. The file name contains the date and time. The database uses the SIMPLE recovery model, so restore does not ask for a log backup.
 
@@ -287,9 +289,10 @@ Restore clears the connection pools, connects to `master`, sets the database to 
 ## 15. Setup
 
 1. Install SQL Server with the default instance `MSSQLSERVER`, and install SQL Server Management Studio.
-2. Open `Database/01_setup.sql` and execute it. This creates `ComputerShopDB`, the six tables, the indexes, the three triggers, and the two procedures. It also sets the recovery model to SIMPLE.
-3. Open `Database/02_seed.sql` and execute it. This adds `Admin` / `Admin123!`, `staff` / `1234`, 8 customers, 10 products, 8 sales, and 6 service records. The sale inserts reduce stock through the trigger.
-4. Open `ComputerShop.sln` in Visual Studio.
-5. The project targets .NET Framework 4.8. The connection string is in `App.config`: `Server=localhost;Database=ComputerShopDB;Integrated Security=True;TrustServerCertificate=True`.
-6. Press F5.
-7. Log in as `Admin` with password `Admin123!`, or as `staff` with password `1234`.
+2. If `ComputerShopDB` already exists, drop it first. `01_setup.sql` creates a new database.
+3. Open `Database/01_setup.sql` and execute it. This creates `ComputerShopDB`, the six tables, the indexes, the three triggers, and the two procedures. It also sets the recovery model to SIMPLE.
+4. Open `Database/02_seed.sql` and execute it. The sales and service rows find the customer by phone, the product by brand and name, and the user by user name. This adds `Admin` / `Admin123!`, `staff` / `1234`, 8 customers, 10 products, 8 sales, and 6 service records. The sale inserts reduce stock through the trigger.
+5. Open `ComputerShop.sln` in Visual Studio.
+6. The project targets .NET Framework 4.8. The connection string is in `App.config`: `Server=localhost;Database=ComputerShopDB;Integrated Security=True;TrustServerCertificate=True`.
+7. Press F5.
+8. Log in as `Admin` with password `Admin123!`, or as `staff` with password `1234`.

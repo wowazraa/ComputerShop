@@ -1,10 +1,8 @@
 using System;
-using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
-using ComputerShop.Data;
 using ComputerShop.Helpers;
 
 namespace ComputerShop.Forms
@@ -12,6 +10,8 @@ namespace ComputerShop.Forms
     public class BackupForm : Form
     {
         private const string BackupFolder = @"C:\SqlBackup";
+        private const string MasterConnection =
+            "Server=localhost;Database=master;Integrated Security=True;TrustServerCertificate=True";
 
         public BackupForm()
         {
@@ -22,14 +22,16 @@ namespace ComputerShop.Forms
         {
             UiHelper.StyleForm(this, "Backup", 520, 220);
 
-            Button backupButton = UiHelper.CreateButton("Backup");
+            Button backupButton = new Button();
+            backupButton.Text = "Backup";
             backupButton.Location = new Point(40, 70);
-            backupButton.Width = 200;
+            backupButton.Size = new Size(200, 32);
             backupButton.Click += BackupButton_Click;
 
-            Button restoreButton = UiHelper.CreateButton("Restore");
+            Button restoreButton = new Button();
+            restoreButton.Text = "Restore";
             restoreButton.Location = new Point(270, 70);
-            restoreButton.Width = 200;
+            restoreButton.Size = new Size(200, 32);
             restoreButton.Click += RestoreButton_Click;
 
             this.Controls.Add(backupButton);
@@ -38,6 +40,12 @@ namespace ComputerShop.Forms
 
         private void BackupButton_Click(object sender, EventArgs e)
         {
+            if (!Session.IsAdmin)
+            {
+                UiHelper.ShowWarning("You do not have permission for this action.");
+                return;
+            }
+
             try
             {
                 if (!Directory.Exists(BackupFolder))
@@ -46,15 +54,12 @@ namespace ComputerShop.Forms
                 string path = Path.Combine(
                     BackupFolder,
                     "ComputerShopDB_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bak");
-                SqlParameter pathParameter = new SqlParameter("@path", SqlDbType.NVarChar, 400);
-                pathParameter.Value = path;
 
-                using (SqlConnection connection = Db.GetConnection())
+                using (SqlConnection connection = new SqlConnection(MasterConnection))
                 using (SqlCommand command = new SqlCommand(
                     "BACKUP DATABASE ComputerShopDB TO DISK = @path WITH INIT", connection))
                 {
-                    command.CommandTimeout = 0;
-                    command.Parameters.Add(pathParameter);
+                    command.Parameters.AddWithValue("@path", path);
                     connection.Open();
                     command.ExecuteNonQuery();
                 }
@@ -69,11 +74,20 @@ namespace ComputerShop.Forms
 
         private void RestoreButton_Click(object sender, EventArgs e)
         {
+            if (!Session.IsAdmin)
+            {
+                UiHelper.ShowWarning("You do not have permission for this action.");
+                return;
+            }
+
             OpenFileDialog dialog = new OpenFileDialog();
             dialog.Filter = "Backup file (*.bak)|*.bak";
             if (Directory.Exists(BackupFolder))
                 dialog.InitialDirectory = BackupFolder;
             if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            if (!UiHelper.Confirm("Restore will replace the current database. Continue?"))
                 return;
 
             try
@@ -89,41 +103,30 @@ namespace ComputerShop.Forms
 
         private void RestoreDatabase(string path)
         {
+            // Close open connections so restore can use the database alone.
             SqlConnection.ClearAllPools();
 
-            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(
-                Db.GetConnection().ConnectionString);
-            builder.InitialCatalog = "master";
-
-            using (SqlConnection connection = new SqlConnection(builder.ConnectionString))
+            using (SqlConnection connection = new SqlConnection(MasterConnection))
             {
                 connection.Open();
-                ExecuteNonQuery(connection, "ALTER DATABASE ComputerShopDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
 
-                SqlParameter pathParameter = new SqlParameter("@path", SqlDbType.NVarChar, 400);
-                pathParameter.Value = path;
+                SqlCommand singleUser = new SqlCommand(
+                    "ALTER DATABASE ComputerShopDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE", connection);
+                singleUser.ExecuteNonQuery();
+
                 try
                 {
-                    ExecuteNonQuery(connection, "RESTORE DATABASE ComputerShopDB FROM DISK = @path", pathParameter);
+                    SqlCommand restore = new SqlCommand(
+                        "RESTORE DATABASE ComputerShopDB FROM DISK = @path", connection);
+                    restore.Parameters.AddWithValue("@path", path);
+                    restore.ExecuteNonQuery();
                 }
                 finally
                 {
-                    ExecuteNonQuery(connection, "ALTER DATABASE ComputerShopDB SET MULTI_USER");
+                    SqlCommand multiUser = new SqlCommand(
+                        "ALTER DATABASE ComputerShopDB SET MULTI_USER", connection);
+                    multiUser.ExecuteNonQuery();
                 }
-            }
-        }
-
-        private void ExecuteNonQuery(SqlConnection connection, string sql, params SqlParameter[] parameters)
-        {
-            using (SqlCommand command = new SqlCommand(sql, connection))
-            {
-                command.CommandTimeout = 0;
-                if (parameters != null)
-                {
-                    for (int i = 0; i < parameters.Length; i++)
-                        command.Parameters.Add(parameters[i]);
-                }
-                command.ExecuteNonQuery();
             }
         }
     }

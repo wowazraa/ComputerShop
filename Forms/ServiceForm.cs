@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Windows.Forms;
 using ComputerShop.Data;
@@ -36,20 +35,122 @@ namespace ComputerShop.Forms
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
 
-            int y = 16;
-            customerCombo = UiHelper.AddList(leftPanel, "Customer", ref y);
-            deviceTextBox = UiHelper.AddText(leftPanel, "Device name", 100, ref y);
-            serialTextBox = UiHelper.AddText(leftPanel, "Serial no", 50, ref y);
-            faultTextBox = UiHelper.AddText(leftPanel, "Fault description", 500, 60, ref y);
-            warrantyCheckBox = UiHelper.AddCheck(leftPanel, "Under warranty", 16, y);
-            y += 32;
-            feeUpDown = UiHelper.AddNumber(leftPanel, "Fee", 0, 99999999.99m, 2, ref y);
-            statusCombo = UiHelper.AddList(leftPanel, "Status", ref y, "Waiting", "In Progress", "Completed", "Delivered");
+            Label customerLabel = new Label();
+            customerLabel.Text = "Customer";
+            customerLabel.AutoSize = true;
+            customerLabel.Location = new Point(16, 16);
+            leftPanel.Controls.Add(customerLabel);
 
-            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
-            y += 44;
-            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            customerCombo = new ComboBox();
+            customerCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+            customerCombo.Location = new Point(16, 38);
+            customerCombo.Width = 320;
+            leftPanel.Controls.Add(customerCombo);
+
+            Label deviceLabel = new Label();
+            deviceLabel.Text = "Device name";
+            deviceLabel.AutoSize = true;
+            deviceLabel.Location = new Point(16, 70);
+            leftPanel.Controls.Add(deviceLabel);
+
+            deviceTextBox = new TextBox();
+            deviceTextBox.Location = new Point(16, 92);
+            deviceTextBox.Width = 320;
+            deviceTextBox.MaxLength = 100;
+            leftPanel.Controls.Add(deviceTextBox);
+
+            Label serialLabel = new Label();
+            serialLabel.Text = "Serial no";
+            serialLabel.AutoSize = true;
+            serialLabel.Location = new Point(16, 124);
+            leftPanel.Controls.Add(serialLabel);
+
+            serialTextBox = new TextBox();
+            serialTextBox.Location = new Point(16, 146);
+            serialTextBox.Width = 320;
+            serialTextBox.MaxLength = 50;
+            leftPanel.Controls.Add(serialTextBox);
+
+            Label faultLabel = new Label();
+            faultLabel.Text = "Fault description";
+            faultLabel.AutoSize = true;
+            faultLabel.Location = new Point(16, 178);
+            leftPanel.Controls.Add(faultLabel);
+
+            faultTextBox = new TextBox();
+            faultTextBox.Location = new Point(16, 200);
+            faultTextBox.Width = 320;
+            faultTextBox.Height = 60;
+            faultTextBox.MaxLength = 500;
+            faultTextBox.Multiline = true;
+            faultTextBox.ScrollBars = ScrollBars.Vertical;
+            leftPanel.Controls.Add(faultTextBox);
+
+            warrantyCheckBox = new CheckBox();
+            warrantyCheckBox.Text = "Under warranty";
+            warrantyCheckBox.AutoSize = true;
+            warrantyCheckBox.Location = new Point(16, 270);
+            warrantyCheckBox.CheckedChanged += WarrantyCheckBox_CheckedChanged;
+            leftPanel.Controls.Add(warrantyCheckBox);
+
+            Label feeLabel = new Label();
+            feeLabel.Text = "Fee";
+            feeLabel.AutoSize = true;
+            feeLabel.Location = new Point(16, 300);
+            leftPanel.Controls.Add(feeLabel);
+
+            feeUpDown = new NumericUpDown();
+            feeUpDown.Location = new Point(16, 322);
+            feeUpDown.Width = 320;
+            feeUpDown.Minimum = 0;
+            feeUpDown.Maximum = 99999999.99m;
+            feeUpDown.DecimalPlaces = 2;
+            leftPanel.Controls.Add(feeUpDown);
+
+            Label statusLabel = new Label();
+            statusLabel.Text = "Status";
+            statusLabel.AutoSize = true;
+            statusLabel.Location = new Point(16, 354);
+            leftPanel.Controls.Add(statusLabel);
+
+            statusCombo = new ComboBox();
+            statusCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+            statusCombo.Location = new Point(16, 376);
+            statusCombo.Width = 320;
+            statusCombo.Items.Add("Waiting");
+            statusCombo.Items.Add("In Progress");
+            statusCombo.Items.Add("Completed");
+            statusCombo.Items.Add("Delivered");
+            statusCombo.SelectedIndex = 0;
+            leftPanel.Controls.Add(statusCombo);
+
+            addButton = new Button();
+            addButton.Text = "Add";
+            addButton.Location = new Point(16, 420);
+            addButton.Size = new Size(150, 32);
+            addButton.Click += AddButton_Click;
+            leftPanel.Controls.Add(addButton);
+
+            updateButton = new Button();
+            updateButton.Text = "Update";
+            updateButton.Location = new Point(178, 420);
+            updateButton.Size = new Size(150, 32);
+            updateButton.Click += UpdateButton_Click;
+            leftPanel.Controls.Add(updateButton);
+
+            deleteButton = new Button();
+            deleteButton.Text = "Delete";
+            deleteButton.Location = new Point(16, 464);
+            deleteButton.Size = new Size(150, 32);
+            deleteButton.Click += DeleteButton_Click;
+            leftPanel.Controls.Add(deleteButton);
+
+            Button clearButton = new Button();
+            clearButton.Text = "Clear";
+            clearButton.Location = new Point(178, 464);
+            clearButton.Size = new Size(150, 32);
+            clearButton.Click += ClearButton_Click;
+            leftPanel.Controls.Add(clearButton);
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
@@ -93,11 +194,37 @@ namespace ComputerShop.Forms
                 "s.DeviceName, s.SerialNo, s.FaultDescription, s.Status, s.ServiceFee, " +
                 "s.IsUnderWarranty, s.DeliveryDate, s.CustomerID " +
                 "FROM dbo.ServiceRecords s " +
-                "JOIN dbo.Customers c ON c.CustomerID = s.CustomerID " +
+                "INNER JOIN dbo.Customers c ON c.CustomerID = s.CustomerID " +
                 "ORDER BY s.ReceivedDate DESC");
 
-            UiHelper.FillGrid(grid, table, "ServiceID", "CustomerID", "SerialNo", "FaultDescription", "IsUnderWarranty");
+            grid.DataSource = table;
+            grid.Columns["ServiceID"].Visible = false;
+            grid.Columns["CustomerID"].Visible = false;
+            grid.Columns["SerialNo"].Visible = false;
+            grid.Columns["FaultDescription"].Visible = false;
+            grid.Columns["IsUnderWarranty"].Visible = false;
             selectedId = 0;
+            ClearFields();
+        }
+
+        private void ClearFields()
+        {
+            deviceTextBox.Clear();
+            serialTextBox.Clear();
+            faultTextBox.Clear();
+            warrantyCheckBox.Checked = false;
+            feeUpDown.Enabled = true;
+            feeUpDown.Value = 0;
+            statusCombo.SelectedItem = "Waiting";
+            statusCombo.Enabled = false;
+            if (customerCombo.Items.Count > 0)
+                customerCombo.SelectedIndex = 0;
+        }
+
+        private void ClearButton_Click(object sender, EventArgs e)
+        {
+            selectedId = 0;
+            ClearFields();
         }
 
         private void Grid_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -117,30 +244,31 @@ namespace ComputerShop.Forms
             faultTextBox.Text = row["FaultDescription"].ToString();
             warrantyCheckBox.Checked = Convert.ToBoolean(row["IsUnderWarranty"]);
             feeUpDown.Value = Convert.ToDecimal(row["ServiceFee"]);
+            WarrantyCheckBox_CheckedChanged(warrantyCheckBox, EventArgs.Empty);
             statusCombo.SelectedItem = row["Status"].ToString();
+            statusCombo.Enabled = true;
         }
 
         private void AddButton_Click(object sender, EventArgs e)
         {
-            if (!UiHelper.Allow("Insert"))
+            if (!UiHelper.Allow("Insert") || !CheckService())
                 return;
 
             try
             {
-                SqlParameter userParameter = new SqlParameter("@UserID", SqlDbType.Int);
-                userParameter.Value = Session.UserID;
-                SqlParameter[] values = CreateParameters();
-                SqlParameter[] allParameters = new SqlParameter[values.Length + 1];
-                allParameters[0] = userParameter;
-                for (int i = 0; i < values.Length; i++)
-                    allParameters[i + 1] = values[i];
-
+                // New jobs always start as Waiting.
                 Db.Execute(
                     "INSERT INTO dbo.ServiceRecords (UserID, CustomerID, DeviceName, SerialNo, FaultDescription, " +
                     "IsUnderWarranty, ServiceFee) " +
                     "VALUES (@UserID, @CustomerID, @DeviceName, @SerialNo, @FaultDescription, " +
                     "@IsUnderWarranty, @ServiceFee)",
-                    allParameters);
+                    Db.P("@UserID", Session.UserID),
+                    Db.P("@CustomerID", Convert.ToInt32(customerCombo.SelectedValue)),
+                    Db.P("@DeviceName", deviceTextBox.Text.Trim()),
+                    Db.P("@SerialNo", EmptyToNull(serialTextBox.Text)),
+                    Db.P("@FaultDescription", faultTextBox.Text.Trim()),
+                    Db.P("@IsUnderWarranty", warrantyCheckBox.Checked),
+                    Db.P("@ServiceFee", warrantyCheckBox.Checked ? 0 : feeUpDown.Value));
                 UiHelper.ShowInfo("Service record added.");
                 LoadGrid();
             }
@@ -152,27 +280,23 @@ namespace ComputerShop.Forms
 
         private void UpdateButton_Click(object sender, EventArgs e)
         {
-            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId))
+            if (!UiHelper.Allow("Update") || !UiHelper.NeedRow(selectedId) || !CheckService())
                 return;
 
             try
             {
-                SqlParameter[] values = CreateParameters();
-                SqlParameter statusParameter = new SqlParameter("@Status", SqlDbType.NVarChar, 20);
-                statusParameter.Value = statusCombo.SelectedItem.ToString();
-                SqlParameter idParameter = new SqlParameter("@ServiceID", SqlDbType.Int);
-                idParameter.Value = selectedId;
-                SqlParameter[] allParameters = new SqlParameter[values.Length + 2];
-                for (int i = 0; i < values.Length; i++)
-                    allParameters[i] = values[i];
-                allParameters[values.Length] = statusParameter;
-                allParameters[values.Length + 1] = idParameter;
-
                 Db.Execute(
                     "UPDATE dbo.ServiceRecords SET CustomerID = @CustomerID, DeviceName = @DeviceName, " +
                     "SerialNo = @SerialNo, FaultDescription = @FaultDescription, IsUnderWarranty = @IsUnderWarranty, " +
                     "ServiceFee = @ServiceFee, Status = @Status WHERE ServiceID = @ServiceID",
-                    allParameters);
+                    Db.P("@CustomerID", Convert.ToInt32(customerCombo.SelectedValue)),
+                    Db.P("@DeviceName", deviceTextBox.Text.Trim()),
+                    Db.P("@SerialNo", EmptyToNull(serialTextBox.Text)),
+                    Db.P("@FaultDescription", faultTextBox.Text.Trim()),
+                    Db.P("@IsUnderWarranty", warrantyCheckBox.Checked),
+                    Db.P("@ServiceFee", warrantyCheckBox.Checked ? 0 : feeUpDown.Value),
+                    Db.P("@Status", statusCombo.SelectedItem.ToString()),
+                    Db.P("@ServiceID", selectedId));
                 UiHelper.ShowInfo("Service record updated.");
                 LoadGrid();
             }
@@ -187,25 +311,15 @@ namespace ComputerShop.Forms
             if (!UiHelper.Allow("Delete") || !UiHelper.NeedRow(selectedId))
                 return;
 
+            if (!UiHelper.Confirm("Delete this service record?"))
+                return;
+
             try
             {
-                DataRow row = ((DataRowView)grid.SelectedRows[0].DataBoundItem).Row;
-                string recordText = row["Customer"] + ", " + row["DeviceName"] + ", " + row["Status"];
-
-                SqlParameter recordId = new SqlParameter("@RecordID", SqlDbType.Int);
-                recordId.Value = selectedId;
-                SqlParameter textParameter = new SqlParameter("@RecordText", SqlDbType.NVarChar, 500);
-                textParameter.Value = recordText;
-                SqlParameter userParameter = new SqlParameter("@DeletedBy", SqlDbType.NVarChar, 30);
-                userParameter.Value = Session.UserName;
                 Db.Execute(
-                    "INSERT INTO dbo.DeletedRecords (TableName, RecordID, RecordText, DeletedBy) " +
-                    "VALUES (N'ServiceRecords', @RecordID, @RecordText, @DeletedBy)",
-                    recordId, textParameter, userParameter);
-
-                SqlParameter serviceParameter = new SqlParameter("@ServiceID", SqlDbType.Int);
-                serviceParameter.Value = selectedId;
-                Db.Execute("DELETE FROM dbo.ServiceRecords WHERE ServiceID = @ServiceID", serviceParameter);
+                    "EXEC dbo.sp_DeleteService @ServiceID, @DeletedBy",
+                    Db.P("@ServiceID", selectedId),
+                    Db.P("@DeletedBy", Session.UserName));
                 UiHelper.ShowInfo("Service record deleted.");
                 LoadGrid();
             }
@@ -215,27 +329,29 @@ namespace ComputerShop.Forms
             }
         }
 
-        private SqlParameter[] CreateParameters()
+        private void WarrantyCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            SqlParameter customerParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
-            customerParameter.Value = Convert.ToInt32(customerCombo.SelectedValue);
-            SqlParameter deviceParameter = new SqlParameter("@DeviceName", SqlDbType.NVarChar, 100);
-            deviceParameter.Value = deviceTextBox.Text.Trim();
-            SqlParameter serialParameter = new SqlParameter("@SerialNo", SqlDbType.NVarChar, 50);
-            serialParameter.Value = serialTextBox.Text.Trim() == "" ? (object)DBNull.Value : serialTextBox.Text.Trim();
-            SqlParameter faultParameter = new SqlParameter("@FaultDescription", SqlDbType.NVarChar, 500);
-            faultParameter.Value = faultTextBox.Text.Trim();
-            SqlParameter warrantyParameter = new SqlParameter("@IsUnderWarranty", SqlDbType.Bit);
-            warrantyParameter.Value = warrantyCheckBox.Checked;
-            SqlParameter feeParameter = new SqlParameter("@ServiceFee", SqlDbType.Decimal);
-            feeParameter.Precision = 10;
-            feeParameter.Scale = 2;
-            feeParameter.Value = warrantyCheckBox.Checked ? 0 : feeUpDown.Value;
-            return new SqlParameter[]
+            if (warrantyCheckBox.Checked)
+                feeUpDown.Value = 0;
+            feeUpDown.Enabled = !warrantyCheckBox.Checked;
+        }
+
+        private bool CheckService()
+        {
+            if (deviceTextBox.Text.Trim() == "" || faultTextBox.Text.Trim() == "")
             {
-                customerParameter, deviceParameter, serialParameter, faultParameter,
-                warrantyParameter, feeParameter
-            };
+                UiHelper.ShowWarning("Please fill in device name and fault description.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private object EmptyToNull(string text)
+        {
+            if (text.Trim() == "")
+                return DBNull.Value;
+            return text.Trim();
         }
     }
 }

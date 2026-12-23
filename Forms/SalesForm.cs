@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Windows.Forms;
 using ComputerShop.Data;
@@ -32,16 +31,71 @@ namespace ComputerShop.Forms
             leftPanel.Dock = DockStyle.Left;
             leftPanel.Width = 380;
 
-            int y = 16;
-            customerCombo = UiHelper.AddList(leftPanel, "Customer", ref y);
-            productCombo = UiHelper.AddList(leftPanel, "Product", ref y);
-            quantityUpDown = UiHelper.AddNumber(leftPanel, "Quantity", 1, 1000000, 0, ref y);
-            quantityUpDown.Value = 1;
+            Label customerLabel = new Label();
+            customerLabel.Text = "Customer";
+            customerLabel.AutoSize = true;
+            customerLabel.Location = new Point(16, 16);
+            leftPanel.Controls.Add(customerLabel);
 
-            addButton = UiHelper.AddButton(leftPanel, "Add", 16, y, AddButton_Click);
-            updateButton = UiHelper.AddButton(leftPanel, "Update", 178, y, UpdateButton_Click);
-            y += 44;
-            deleteButton = UiHelper.AddButton(leftPanel, "Delete", 16, y, DeleteButton_Click);
+            customerCombo = new ComboBox();
+            customerCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+            customerCombo.Location = new Point(16, 38);
+            customerCombo.Width = 320;
+            leftPanel.Controls.Add(customerCombo);
+
+            Label productLabel = new Label();
+            productLabel.Text = "Product";
+            productLabel.AutoSize = true;
+            productLabel.Location = new Point(16, 70);
+            leftPanel.Controls.Add(productLabel);
+
+            productCombo = new ComboBox();
+            productCombo.DropDownStyle = ComboBoxStyle.DropDownList;
+            productCombo.Location = new Point(16, 92);
+            productCombo.Width = 320;
+            leftPanel.Controls.Add(productCombo);
+
+            Label quantityLabel = new Label();
+            quantityLabel.Text = "Quantity";
+            quantityLabel.AutoSize = true;
+            quantityLabel.Location = new Point(16, 124);
+            leftPanel.Controls.Add(quantityLabel);
+
+            quantityUpDown = new NumericUpDown();
+            quantityUpDown.Location = new Point(16, 146);
+            quantityUpDown.Width = 320;
+            quantityUpDown.Minimum = 1;
+            quantityUpDown.Maximum = 1000000;
+            quantityUpDown.Value = 1;
+            leftPanel.Controls.Add(quantityUpDown);
+
+            addButton = new Button();
+            addButton.Text = "Add";
+            addButton.Location = new Point(16, 192);
+            addButton.Size = new Size(150, 32);
+            addButton.Click += AddButton_Click;
+            leftPanel.Controls.Add(addButton);
+
+            updateButton = new Button();
+            updateButton.Text = "Update";
+            updateButton.Location = new Point(178, 192);
+            updateButton.Size = new Size(150, 32);
+            updateButton.Click += UpdateButton_Click;
+            leftPanel.Controls.Add(updateButton);
+
+            deleteButton = new Button();
+            deleteButton.Text = "Delete";
+            deleteButton.Location = new Point(16, 236);
+            deleteButton.Size = new Size(150, 32);
+            deleteButton.Click += DeleteButton_Click;
+            leftPanel.Controls.Add(deleteButton);
+
+            Button clearButton = new Button();
+            clearButton.Text = "Clear";
+            clearButton.Location = new Point(178, 236);
+            clearButton.Size = new Size(150, 32);
+            clearButton.Click += ClearButton_Click;
+            leftPanel.Controls.Add(clearButton);
 
             Panel rightPanel = new Panel();
             rightPanel.Dock = DockStyle.Fill;
@@ -81,13 +135,32 @@ namespace ComputerShop.Forms
                 "s.Quantity * s.UnitPrice AS Total, u.FullName AS Employee, " +
                 "s.CustomerID, s.ProductID " +
                 "FROM dbo.Sales s " +
-                "JOIN dbo.Customers c ON c.CustomerID = s.CustomerID " +
-                "JOIN dbo.Products p ON p.ProductID = s.ProductID " +
-                "JOIN dbo.Users u ON u.UserID = s.UserID " +
+                "INNER JOIN dbo.Customers c ON c.CustomerID = s.CustomerID " +
+                "INNER JOIN dbo.Products p ON p.ProductID = s.ProductID " +
+                "INNER JOIN dbo.Users u ON u.UserID = s.UserID " +
                 "ORDER BY s.SaleDate DESC");
 
-            UiHelper.FillGrid(grid, table, "SaleID", "CustomerID", "ProductID");
+            grid.DataSource = table;
+            grid.Columns["SaleID"].Visible = false;
+            grid.Columns["CustomerID"].Visible = false;
+            grid.Columns["ProductID"].Visible = false;
             selectedId = 0;
+            ClearFields();
+        }
+
+        private void ClearFields()
+        {
+            quantityUpDown.Value = 1;
+            if (customerCombo.Items.Count > 0)
+                customerCombo.SelectedIndex = 0;
+            if (productCombo.Items.Count > 0)
+                productCombo.SelectedIndex = 0;
+        }
+
+        private void ClearButton_Click(object sender, EventArgs e)
+        {
+            selectedId = 0;
+            ClearFields();
         }
 
         private void LoadCombos()
@@ -130,20 +203,15 @@ namespace ComputerShop.Forms
 
             try
             {
-                SqlParameter customerParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
-                customerParameter.Value = Convert.ToInt32(customerCombo.SelectedValue);
-                SqlParameter productParameter = new SqlParameter("@ProductID", SqlDbType.Int);
-                productParameter.Value = Convert.ToInt32(productCombo.SelectedValue);
-                SqlParameter userParameter = new SqlParameter("@UserID", SqlDbType.Int);
-                userParameter.Value = Session.UserID;
-                SqlParameter quantityParameter = new SqlParameter("@Quantity", SqlDbType.Int);
-                quantityParameter.Value = Convert.ToInt32(quantityUpDown.Value);
-
+                // Price comes from Products. The stock trigger then lowers Stock.
                 Db.Execute(
                     "INSERT INTO dbo.Sales (CustomerID, ProductID, UserID, Quantity, UnitPrice) " +
                     "SELECT @CustomerID, @ProductID, @UserID, @Quantity, UnitPrice " +
                     "FROM dbo.Products WHERE ProductID = @ProductID",
-                    customerParameter, productParameter, userParameter, quantityParameter);
+                    Db.P("@CustomerID", Convert.ToInt32(customerCombo.SelectedValue)),
+                    Db.P("@ProductID", Convert.ToInt32(productCombo.SelectedValue)),
+                    Db.P("@UserID", Session.UserID),
+                    Db.P("@Quantity", Convert.ToInt32(quantityUpDown.Value)));
                 UiHelper.ShowInfo("Sale added.");
                 LoadGrid();
             }
@@ -160,22 +228,17 @@ namespace ComputerShop.Forms
 
             try
             {
-                SqlParameter customerParameter = new SqlParameter("@CustomerID", SqlDbType.Int);
-                customerParameter.Value = Convert.ToInt32(customerCombo.SelectedValue);
-                SqlParameter productParameter = new SqlParameter("@ProductID", SqlDbType.Int);
-                productParameter.Value = Convert.ToInt32(productCombo.SelectedValue);
-                SqlParameter quantityParameter = new SqlParameter("@Quantity", SqlDbType.Int);
-                quantityParameter.Value = Convert.ToInt32(quantityUpDown.Value);
-                SqlParameter saleParameter = new SqlParameter("@SaleID", SqlDbType.Int);
-                saleParameter.Value = selectedId;
-
+                // Price is taken again from Products. The stock trigger updates Stock.
                 Db.Execute(
-                    "UPDATE s SET s.CustomerID = @CustomerID, s.ProductID = @ProductID, " +
-                    "s.Quantity = @Quantity, s.UnitPrice = p.UnitPrice " +
-                    "FROM dbo.Sales s " +
-                    "JOIN dbo.Products p ON p.ProductID = @ProductID " +
-                    "WHERE s.SaleID = @SaleID",
-                    customerParameter, productParameter, quantityParameter, saleParameter);
+                    "UPDATE dbo.Sales SET CustomerID = @CustomerID, ProductID = @ProductID, " +
+                    "Quantity = @Quantity, " +
+                    "UnitPrice = (SELECT UnitPrice FROM dbo.Products WHERE ProductID = @ProductID) " +
+                    "WHERE SaleID = @SaleID",
+                    Db.P("@CustomerID", Convert.ToInt32(customerCombo.SelectedValue)),
+                    Db.P("@ProductID", Convert.ToInt32(productCombo.SelectedValue)),
+                    Db.P("@Quantity", Convert.ToInt32(quantityUpDown.Value)),
+                    Db.P("@SaleID", selectedId));
+
                 UiHelper.ShowInfo("Sale updated.");
                 LoadGrid();
             }
@@ -190,25 +253,15 @@ namespace ComputerShop.Forms
             if (!UiHelper.Allow("Delete") || !UiHelper.NeedRow(selectedId))
                 return;
 
+            if (!UiHelper.Confirm("Delete this sale?"))
+                return;
+
             try
             {
-                DataRow row = ((DataRowView)grid.SelectedRows[0].DataBoundItem).Row;
-                string recordText = row["Customer"] + ", " + row["Product"] + ", Qty " + row["Quantity"];
-
-                SqlParameter recordId = new SqlParameter("@RecordID", SqlDbType.Int);
-                recordId.Value = selectedId;
-                SqlParameter textParameter = new SqlParameter("@RecordText", SqlDbType.NVarChar, 500);
-                textParameter.Value = recordText;
-                SqlParameter userParameter = new SqlParameter("@DeletedBy", SqlDbType.NVarChar, 30);
-                userParameter.Value = Session.UserName;
                 Db.Execute(
-                    "INSERT INTO dbo.DeletedRecords (TableName, RecordID, RecordText, DeletedBy) " +
-                    "VALUES (N'Sales', @RecordID, @RecordText, @DeletedBy)",
-                    recordId, textParameter, userParameter);
-
-                SqlParameter saleParameter = new SqlParameter("@SaleID", SqlDbType.Int);
-                saleParameter.Value = selectedId;
-                Db.Execute("DELETE FROM dbo.Sales WHERE SaleID = @SaleID", saleParameter);
+                    "EXEC dbo.sp_DeleteSale @SaleID, @DeletedBy",
+                    Db.P("@SaleID", selectedId),
+                    Db.P("@DeletedBy", Session.UserName));
                 UiHelper.ShowInfo("Sale deleted.");
                 LoadGrid();
             }
