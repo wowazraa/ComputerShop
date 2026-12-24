@@ -129,23 +129,5 @@ namespace ComputerShop.Forms
                 }
             }
         }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // BackupForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "BackupForm";
-            this.Load += new System.EventHandler(this.BackupForm_Load);
-            this.ResumeLayout(false);
-
-        }
-
-        private void BackupForm_Load(object sender, EventArgs e)
-        {
-
-        }
     }
 }

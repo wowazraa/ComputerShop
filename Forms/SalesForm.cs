@@ -217,7 +217,7 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                ShowSaleSaveError(ex);
             }
         }
 
@@ -246,7 +246,7 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                ShowSaleSaveError(ex);
             }
         }
 
@@ -273,22 +273,12 @@ namespace ComputerShop.Forms
             }
         }
 
-        private void InitializeComponent()
+        private void ShowSaleSaveError(Exception ex)
         {
-            this.SuspendLayout();
-            // 
-            // SalesForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "SalesForm";
-            this.Load += new System.EventHandler(this.SalesForm_Load_1);
-            this.ResumeLayout(false);
-
-        }
-
-        private void SalesForm_Load_1(object sender, EventArgs e)
-        {
-
+            if (ex.Message.Contains("Stock"))
+                UiHelper.ShowWarning("Not enough stock.");
+            else
+                UiHelper.ShowError(ex);
         }
     }
 }

@@ -353,23 +353,5 @@ namespace ComputerShop.Forms
                 return DBNull.Value;
             return text.Trim();
         }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // ServiceForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "ServiceForm";
-            this.Load += new System.EventHandler(this.ServiceForm_Load_1);
-            this.ResumeLayout(false);
-
-        }
-
-        private void ServiceForm_Load_1(object sender, EventArgs e)
-        {
-
-        }
     }
 }

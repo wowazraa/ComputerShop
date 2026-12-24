@@ -213,7 +213,7 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                ShowCustomerSaveError(ex);
             }
         }
 
@@ -238,7 +238,7 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                ShowCustomerSaveError(ex);
             }
         }
 
@@ -260,7 +260,10 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                if (ex.Message.Contains("REFERENCE"))
+                    UiHelper.ShowWarning("Cannot delete this customer because it has sales or service records.");
+                else
+                    UiHelper.ShowError(ex);
             }
         }
 
@@ -280,7 +283,31 @@ namespace ComputerShop.Forms
                 return false;
             }
 
+            string email = emailTextBox.Text.Trim();
+            if (email != "")
+            {
+                int at = email.IndexOf("@");
+                int dot = -1;
+                if (at >= 1 && at + 2 < email.Length)
+                    dot = email.IndexOf(".", at + 2);
+                if (at < 1 || dot < 0 || dot == email.Length - 1)
+                {
+                    UiHelper.ShowWarning("Email is not valid.");
+                    return false;
+                }
+            }
+
             return true;
+        }
+
+        private void ShowCustomerSaveError(Exception ex)
+        {
+            if (ex.Message.Contains("UNIQUE"))
+                UiHelper.ShowWarning("This phone number is already used.");
+            else if (ex.Message.Contains("CHECK"))
+                UiHelper.ShowWarning("Email is not valid.");
+            else
+                UiHelper.ShowError(ex);
         }
 
         private object EmptyToNull(string text)

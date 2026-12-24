@@ -46,23 +46,5 @@ namespace ComputerShop.Forms
                 UiHelper.ShowError(ex);
             }
         }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // DeletedRecordsForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "DeletedRecordsForm";
-            this.Load += new System.EventHandler(this.DeletedRecordsForm_Load_1);
-            this.ResumeLayout(false);
-
-        }
-
-        private void DeletedRecordsForm_Load_1(object sender, EventArgs e)
-        {
-
-        }
     }
 }

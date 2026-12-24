@@ -153,9 +153,9 @@ namespace ComputerShop.Forms
                 deleteButton.Enabled = Session.Can("Delete");
                 LoadGrid();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                UiHelper.ShowWarning("Cannot delete this product because it has sales records.");
+                UiHelper.ShowError(ex);
             }
         }
 
@@ -223,7 +223,7 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                ShowProductSaveError(ex);
             }
         }
 
@@ -248,7 +248,7 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                ShowProductSaveError(ex);
             }
         }
 
@@ -270,7 +270,10 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                if (ex.Message.Contains("REFERENCE"))
+                    UiHelper.ShowWarning("Cannot delete this product because it has sales records.");
+                else
+                    UiHelper.ShowError(ex);
             }
         }
 
@@ -285,22 +288,12 @@ namespace ComputerShop.Forms
             return true;
         }
 
-        private void InitializeComponent()
+        private void ShowProductSaveError(Exception ex)
         {
-            this.SuspendLayout();
-            // 
-            // ProductsForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "ProductsForm";
-            this.Load += new System.EventHandler(this.ProductsForm_Load_1);
-            this.ResumeLayout(false);
-
-        }
-
-        private void ProductsForm_Load_1(object sender, EventArgs e)
-        {
-
+            if (ex.Message.Contains("UNIQUE"))
+                UiHelper.ShowWarning("This brand and product name already exist.");
+            else
+                UiHelper.ShowError(ex);
         }
     }
 }

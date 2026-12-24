@@ -233,7 +233,10 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                if (ex.Message.Contains("UNIQUE"))
+                    UiHelper.ShowWarning("This user name is already used.");
+                else
+                    UiHelper.ShowError(ex);
             }
         }
 
@@ -313,7 +316,10 @@ namespace ComputerShop.Forms
             }
             catch (Exception ex)
             {
-                UiHelper.ShowError(ex);
+                if (ex.Message.Contains("REFERENCE"))
+                    UiHelper.ShowWarning("Cannot delete this user because it has sales or service records.");
+                else
+                    UiHelper.ShowError(ex);
             }
         }
 
@@ -345,24 +351,6 @@ namespace ComputerShop.Forms
             }
 
             return true;
-        }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // UsersForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "UsersForm";
-            this.Load += new System.EventHandler(this.UsersForm_Load_1);
-            this.ResumeLayout(false);
-
-        }
-
-        private void UsersForm_Load_1(object sender, EventArgs e)
-        {
-
         }
     }
 }

@@ -155,7 +155,7 @@ namespace ComputerShop.Forms
             catch (SqlException ex)
             {
                 // Same phone already exists, or the row broke a table rule.
-                if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("duplicate") || ex.Message.Contains("CHECK"))
+                if (ex.Message.Contains("UNIQUE") || ex.Message.Contains("CHECK"))
                     return false;
                 throw;
             }
@@ -189,24 +189,6 @@ namespace ComputerShop.Forms
             if (value == null || value == DBNull.Value)
                 return "";
             return value.ToString();
-        }
-
-        private void InitializeComponent()
-        {
-            this.SuspendLayout();
-            // 
-            // DataTransferForm
-            // 
-            this.ClientSize = new System.Drawing.Size(284, 261);
-            this.Name = "DataTransferForm";
-            this.Load += new System.EventHandler(this.DataTransferForm_Load_1);
-            this.ResumeLayout(false);
-
-        }
-
-        private void DataTransferForm_Load_1(object sender, EventArgs e)
-        {
-
         }
     }
 }
