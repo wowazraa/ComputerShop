@@ -8,6 +8,19 @@ Created by Shahzaib Rehman Khattak and group members.
 
 ![Dashboard](Docs/Screens/dashboard.png)
 
+## Downloads
+
+Each link downloads the file directly.
+
+| File                                                              | Content                                  | Size  |
+|-------------------------------------------------------------------|------------------------------------------|-------|
+| [ComputerShopSetup.exe](Installer/ComputerShopSetup.exe?raw=true) | Installer for Windows                    | 6 MB  |
+| [Report.pdf](Docs/Report.pdf?raw=true)                            | Project report                           | 4 MB  |
+| [Presentation.mp4](Docs/Presentation.mp4?raw=true)                | Presentation video                       | 26 MB |
+| [Team-guide.mp4](Docs/Team-guide.mp4?raw=true)                    | Explanation of the code and the database | 34 MB |
+
+If the browser stops the installer, open its download list and select Keep.
+
 ## Features
 
 | Area            | Description                                                 |
@@ -38,7 +51,7 @@ This is the quickest way to use the program. Visual Studio is not needed.
 | Step | Action                                                                                                              |
 |------|---------------------------------------------------------------------------------------------------------------------|
 | 1    | Install [SQL Server](https://www.microsoft.com/sql-server/sql-server-downloads), the free Express edition is enough |
-| 2    | Download [ComputerShopSetup.exe](Installer/ComputerShopSetup.exe) from the Installer folder                         |
+| 2    | Download [ComputerShopSetup.exe](Installer/ComputerShopSetup.exe?raw=true)                                          |
 | 3    | Run the file and select Next. The SQL Server is found and the database is created automatically                     |
 | 4    | Start Computer Shop and sign in with a sample account from the table below                                          |
 
@@ -124,12 +137,12 @@ scripts are in the [Database](Database) folder.
 
 ## Documentation
 
-| Document                                           | Content                                     |
-|----------------------------------------------------|---------------------------------------------|
-| [Project report](Docs/Report.pdf)                  | Analysis, ER diagram, tables, SQL and tests |
-| [Presentation video](Docs/Presentation.mp4)        | Overview of the application                 |
-| [Technical video](Docs/Team-guide.mp4)             | Explanation of the code and the database    |
-| [Code overview](Handbook/03_How_the_code_works.md) | Structure of the source code                |
+| Document                                             | Content                                     |
+|------------------------------------------------------|---------------------------------------------|
+| [Project report](Docs/Report.pdf?raw=true)           | Analysis, ER diagram, tables, SQL and tests |
+| [Presentation video](Docs/Presentation.mp4?raw=true) | Overview of the application                 |
+| [Technical video](Docs/Team-guide.mp4?raw=true)      | Explanation of the code and the database    |
+| [Code overview](Handbook/03_How_the_code_works.md)   | Structure of the source code                |
 
 ## Limitations
 
