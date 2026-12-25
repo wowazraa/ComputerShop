@@ -37,10 +37,12 @@ namespace ComputerShop
                 case 2812:
                     return "A table, column or procedure is missing. Run " +
                            "Database\\Install.ps1, then try again.";
+                case 4060:
+                    return "The database does not exist yet. Run the setup of " +
+                           "Computer Shop again, or Database\\Install.ps1.";
                 case 2:
                 case 53:
                 case -1:
-                case 4060:
                     return "Cannot reach the database. Check that SQL Server " +
                            "is running and App.config is correct.";
                 case 3169:

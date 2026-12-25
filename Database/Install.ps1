@@ -19,7 +19,7 @@ if ($Database -notmatch '^\w+$') {
 function Open-Database([string]$name) {
     $connection = New-Object Data.SqlClient.SqlConnection (
         "Data Source=$Server;Initial Catalog=$name;Integrated Security=True;" +
-        "TrustServerCertificate=True;Connect Timeout=60")
+        "TrustServerCertificate=True;Connect Timeout=120")
     $connection.Open()
     return $connection
 }
@@ -32,9 +32,28 @@ function Invoke-Sql($connection, [string]$sql) {
     return $command.ExecuteScalar()
 }
 
+# LocalDB puts all databases in the user folder, and a file with our name can be
+# there already. So our files get their own folder and a name that is free.
+function Get-FileNames {
+    if ($Server -notlike "(localdb)*") { return "" }
+
+    $folder = Join-Path $env:LOCALAPPDATA "ComputerShop\Data"
+    [void](New-Item -ItemType Directory -Force $folder)
+
+    $name = $Database
+    for ($i = 2; (Test-Path "$folder\$name.mdf") -or
+                 (Test-Path "$folder\${name}_log.ldf"); $i++) {
+        $name = "${Database}_$i"
+    }
+
+    $path = "$folder\$name".Replace("'", "''")
+    return " ON (NAME = '$Database', FILENAME = '$path.mdf')" +
+        " LOG ON (NAME = '${Database}_log', FILENAME = '${path}_log.ldf')"
+}
+
 $master = Open-Database "master"
 if ((Invoke-Sql $master "SELECT DB_ID('$Database')") -is [DBNull]) {
-    [void](Invoke-Sql $master "CREATE DATABASE [$Database]")
+    [void](Invoke-Sql $master ("CREATE DATABASE [$Database]" + (Get-FileNames)))
     [void](Invoke-Sql $master "ALTER DATABASE [$Database] SET RECOVERY SIMPLE")
 }
 

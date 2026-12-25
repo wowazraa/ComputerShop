@@ -46,14 +46,21 @@ If the browser stops the installer, open its download list and select Keep.
 
 ## Install the application
 
-This is the quickest way to use the program. Visual Studio is not needed.
+This is the quickest way to use the program. Visual Studio is not needed, and SQL
+Server does not have to be installed first.
 
-| Step | Action                                                                                                              |
-|------|---------------------------------------------------------------------------------------------------------------------|
-| 1    | Install [SQL Server](https://www.microsoft.com/sql-server/sql-server-downloads), the free Express edition is enough |
-| 2    | Download [ComputerShopSetup.exe](Installer/ComputerShopSetup.exe?raw=true)                                          |
-| 3    | Run the file and select Next. The SQL Server is found and the database is created automatically                     |
-| 4    | Start Computer Shop and sign in with a sample account from the table below                                          |
+| Step | Action                                                                                |
+|------|---------------------------------------------------------------------------------------|
+| 1    | Download [ComputerShopSetup.exe](Installer/ComputerShopSetup.exe?raw=true) and run it |
+| 2    | Keep Automatic selected and choose Next until the installation is finished            |
+| 3    | Start Computer Shop and sign in with a sample account from the table below            |
+
+The setup uses Microsoft SQL Server LocalDB, a free and small version of SQL Server.
+If it is missing, the setup downloads it from Microsoft (61 MB) and Windows asks for
+permission to install it. The database with its sample data is then created
+automatically. It is stored on the same computer, so every computer has its own data.
+
+To use an existing SQL Server, select Use my own SQL Server in the setup.
 
 Windows may show a blue warning, because the setup file has no paid certificate.
 Select More info and then Run anyway.
@@ -105,11 +112,12 @@ Open ComputerShop.sln in Visual Studio and press F5.
 
 ## Troubleshooting
 
-| Problem                   | Solution                                                                                                                       |
-|---------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| Cannot reach the database | Check that SQL Server is running and that the server name in App.config is correct                                             |
-| ClosedXML cannot be found | Right click the solution in Visual Studio and select Restore NuGet Packages                                                    |
-| Older design is reported  | Choose another database name in the setup, or add -Database "ComputerShop2" to the command and set the same name in App.config |
+| Problem                         | Solution                                                                                                                       |
+|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| The database does not exist yet | Run ComputerShopSetup.exe again. Existing data is kept                                                                         |
+| Cannot reach the database       | Check that SQL Server is running and that the server name in App.config is correct                                             |
+| ClosedXML cannot be found       | Right click the solution in Visual Studio and select Restore NuGet Packages                                                    |
+| Older design is reported        | Choose another database name in the setup, or add -Database "ComputerShop2" to the command and set the same name in App.config |
 
 ## Database
 
