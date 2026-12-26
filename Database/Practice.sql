@@ -1,98 +1,96 @@
--- Practice commands for ComputerShopDB.
--- Open this file in SQL Server Management Studio, choose ComputerShopDB,
--- select one command, and press F5. Go from top to bottom.
--- The script only changes the rows that it adds, and deletes them at the end.
+﻿-- FILE:      Database/Practice.sql
+-- PURPOSE:   Learn and show the four commands of this project: INSERT, SELECT,
+--            UPDATE and DELETE. Every example uses our own tables.
+-- HOW:       Open it in SQL Server Management Studio, choose ComputerShopDB at
+--            the top, select one command and press F5. Go from top to bottom.
+-- SAFE:      It only changes the rows that it added itself, and deletes them at
+--            the end.
 
-USE ComputerShopDB;
-GO
+-- ---------- 1. INSERT: add a row ----------
 
--- 1. INSERT: add a row
+INSERT INTO Categories (CategoryName) VALUES ('Practice');
 
-INSERT INTO dbo.Customers (FirstName, LastName, Phone, City)
-VALUES (N'Practice', N'Person', '05000000000', N'Ankara');
+INSERT INTO Customers (FirstName, LastName, Phone, City)
+VALUES ('Practice', 'Person', '05000000000', 'Ankara');
 
-INSERT INTO dbo.Products (ProductName, Category, Brand, UnitPrice, Stock)
-VALUES (N'Mouse', N'Peripheral', N'Practice', 100.00, 10);
-GO
+-- The number of the category is read from the other table.
+INSERT INTO Products (CategoryID, Brand, ProductName, UnitPrice, Stock)
+SELECT CategoryID, 'Practice', 'Mouse', 100, 10
+FROM Categories WHERE CategoryName = 'Practice';
 
--- 2. SELECT: read rows
+-- ---------- 2. SELECT: read rows ----------
 
-SELECT * FROM dbo.Customers;
+-- Everything in a table.
+SELECT * FROM Customers;
 
+-- Some columns, some rows, in an order.
 SELECT Brand, ProductName, Stock
-FROM dbo.Products
+FROM Products
 WHERE Stock <= 5
 ORDER BY Stock;
 
-SELECT FirstName, LastName
-FROM dbo.Customers
-WHERE FirstName LIKE N'A%';
+-- Names that begin with A.
+SELECT FirstName, LastName FROM Customers WHERE FirstName LIKE 'A%';
 
-SELECT COUNT(*) AS Sales, SUM(Quantity * UnitPrice) AS Revenue
-FROM dbo.Sales;
+-- Count and add up.
+SELECT COUNT(*) AS Sales, SUM(Quantity * UnitPrice) AS Revenue FROM Sales;
 
+-- Two tables together: each product with the name of its category.
+SELECT p.Brand, p.ProductName, c.CategoryName
+FROM Products p
+INNER JOIN Categories c ON c.CategoryID = p.CategoryID;
+
+-- Four tables together: who bought what, and who sold it.
 SELECT s.SaleDate, c.FirstName, c.LastName, p.ProductName, s.Quantity, u.FullName
-FROM dbo.Sales s
-INNER JOIN dbo.Customers c ON c.CustomerID = s.CustomerID
-INNER JOIN dbo.Products p ON p.ProductID = s.ProductID
-INNER JOIN dbo.Users u ON u.UserID = s.UserID;
+FROM Sales s
+INNER JOIN Customers c ON c.CustomerID = s.CustomerID
+INNER JOIN Products p ON p.ProductID = s.ProductID
+INNER JOIN Users u ON u.UserID = s.UserID;
 
-SELECT Category, COUNT(*) AS Products, SUM(Stock) AS Pieces
-FROM dbo.Products
-GROUP BY Category;
+-- GROUP BY: one line for each category.
+SELECT c.CategoryName, COUNT(*) AS Products, SUM(p.Stock) AS Pieces
+FROM Products p
+INNER JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName;
 
+-- LEFT JOIN: all customers, also those without a sale.
 SELECT c.FirstName, c.LastName, COUNT(s.SaleID) AS Sales
-FROM dbo.Customers c
-LEFT JOIN dbo.Sales s ON s.CustomerID = c.CustomerID
+FROM Customers c
+LEFT JOIN Sales s ON s.CustomerID = c.CustomerID
 GROUP BY c.FirstName, c.LastName;
-GO
 
--- 3. UPDATE: change a row
+-- ---------- 3. UPDATE: change a row ----------
+
 -- Always write WHERE. Without it, every row changes.
+UPDATE Customers SET City = 'Izmir' WHERE Phone = '05000000000';
 
-UPDATE dbo.Customers
-SET City = N'Izmir'
-WHERE Phone = '05000000000';
+UPDATE Products SET UnitPrice = 120 WHERE Brand = 'Practice';
 
-UPDATE dbo.Products
-SET UnitPrice = 120.00
-WHERE Brand = N'Practice';
-GO
+-- ---------- 4. A trigger at work ----------
 
--- 4. A trigger at work
 -- Sell 3 pieces. Nobody writes the stock here, but it goes from 10 to 7.
-
-INSERT INTO dbo.Sales (CustomerID, ProductID, UserID, Quantity, UnitPrice)
+INSERT INTO Sales (CustomerID, ProductID, UserID, Quantity, UnitPrice)
 SELECT c.CustomerID, p.ProductID, 1, 3, p.UnitPrice
-FROM dbo.Customers c
-INNER JOIN dbo.Products p ON p.Brand = N'Practice'
-WHERE c.Phone = '05000000000';
+FROM Customers c, Products p
+WHERE c.Phone = '05000000000' AND p.Brand = 'Practice';
 
-SELECT ProductName, Stock
-FROM dbo.Products
-WHERE Brand = N'Practice';
-GO
+SELECT ProductName, Stock FROM Products WHERE Brand = 'Practice';
 
--- 5. DELETE: remove a row
--- First the sale, then the product and the customer.
--- The other way round is refused, because the sale still uses them.
+-- ---------- 5. DELETE: remove a row ----------
 
-DELETE FROM dbo.Sales
-WHERE CustomerID IN (
-  SELECT CustomerID FROM dbo.Customers WHERE Phone = '05000000000'
-);
+-- First the sale, then the product and the customer. The other way round is
+-- refused, because the sale still uses them (foreign key).
+DELETE FROM Sales
+WHERE CustomerID IN (SELECT CustomerID FROM Customers WHERE Phone = '05000000000');
 
 -- The pieces came back: 10 again.
-SELECT ProductName, Stock
-FROM dbo.Products
-WHERE Brand = N'Practice';
+SELECT ProductName, Stock FROM Products WHERE Brand = 'Practice';
 
-DELETE FROM dbo.Products WHERE Brand = N'Practice';
-DELETE FROM dbo.Customers WHERE Phone = '05000000000';
-GO
+DELETE FROM Products WHERE Brand = 'Practice';
+DELETE FROM Categories WHERE CategoryName = 'Practice';
+DELETE FROM Customers WHERE Phone = '05000000000';
 
--- 6. Procedures: a saved command with a name
+-- ---------- 6. Procedures: a saved command with a name ----------
 
-EXEC dbo.sp_SearchCustomers @FirstName = N'A';
-EXEC dbo.sp_SalesReport '2026-06-01', '2026-12-31';
-GO
+EXEC sp_SearchCustomers @FirstName = 'A';
+EXEC sp_SalesReport '2026-06-01', '2026-12-31';

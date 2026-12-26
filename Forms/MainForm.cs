@@ -1,176 +1,106 @@
+// FILE:     Forms/MainForm.cs
+// PURPOSE:  Main window after login. Opens the chosen page and shows only the
+//           menu items the user may see.
+// OPENED BY: Forms/LoginForm.cs
+// LAYOUT:   Forms/MainForm.Layout.cs (rail and menu)
+// CONNECTS: Modules/ModuleCatalog.cs -> Pages/, Adapter.Auth
+
 using System;
-using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
-using ComputerShop.Helpers;
 
-namespace ComputerShop.Forms
+namespace ComputerShop
 {
-    public class MainForm : Form
+    internal partial class MainForm : AppForm
     {
-        private Label fullNameLabel;
-        private Button customersButton;
-        private Button productsButton;
-        private Button salesButton;
-        private Button serviceButton;
-        private Button reportsButton;
-        private Button deletedButton;
-        private Button dataButton;
-        private Button usersButton;
-        private Button backupButton;
+        private readonly AppModule[] modules;
+        private bool wasWide = true;
 
-        public MainForm()
+        public MainForm() : base(Brand.Name)
         {
-            BuildUI();
+            modules = ModuleCatalog.All
+                .Where(m => m.IsFor(Adapter.Auth.User)).ToArray();
+
+            BuildLayout();
+            Shown += (s, e) => OpenModule(modules[0].Name);
         }
 
-        private void BuildUI()
+        private PageBase OpenPage
         {
-            UiHelper.StyleForm(this, "Main Menu", 780, 520);
-
-            fullNameLabel = new Label();
-            fullNameLabel.Dock = DockStyle.Top;
-            fullNameLabel.Height = 40;
-            fullNameLabel.Text = Session.FullName;
-
-            TableLayoutPanel table = new TableLayoutPanel();
-            table.Dock = DockStyle.Fill;
-            table.ColumnCount = 3;
-            table.RowCount = 3;
-            table.Padding = new Padding(16);
-            for (int i = 0; i < 3; i++)
+            get
             {
-                table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
-                table.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33F));
-            }
-
-            customersButton = MakeMenuButton("Customers", 0, 0, table, CustomersButton_Click);
-            productsButton = MakeMenuButton("Products", 1, 0, table, ProductsButton_Click);
-            salesButton = MakeMenuButton("Sales", 2, 0, table, SalesButton_Click);
-            serviceButton = MakeMenuButton("Service", 0, 1, table, ServiceButton_Click);
-            reportsButton = MakeMenuButton("Reports", 1, 1, table, ReportsButton_Click);
-            deletedButton = MakeMenuButton("Deleted Records", 2, 1, table, DeletedButton_Click);
-            dataButton = MakeMenuButton("Data Transfer", 0, 2, table, DataButton_Click);
-            usersButton = MakeMenuButton("Users", 1, 2, table, UsersButton_Click);
-            backupButton = MakeMenuButton("Backup", 2, 2, table, BackupButton_Click);
-
-            Panel bottomPanel = new Panel();
-            bottomPanel.Dock = DockStyle.Bottom;
-            bottomPanel.Height = 64;
-
-            Button logOutButton = new Button();
-            logOutButton.Text = "Log Out";
-            logOutButton.Location = new Point(24, 14);
-            logOutButton.Size = new Size(160, 32);
-            logOutButton.Click += LogOutButton_Click;
-            bottomPanel.Controls.Add(logOutButton);
-
-            this.Controls.Add(table);
-            this.Controls.Add(bottomPanel);
-            this.Controls.Add(fullNameLabel);
-            this.Load += MainForm_Load;
-        }
-
-        private Button MakeMenuButton(string text, int column, int row, TableLayoutPanel table, EventHandler click)
-        {
-            Button button = new Button();
-            button.Text = text;
-            button.Dock = DockStyle.Fill;
-            button.Margin = new Padding(8);
-            button.Click += click;
-            table.Controls.Add(button, column, row);
-            return button;
-        }
-
-        private void MainForm_Load(object sender, EventArgs e)
-        {
-            try
-            {
-                fullNameLabel.Text = Session.FullName;
-                ApplyPermissions();
-            }
-            catch (Exception ex)
-            {
-                UiHelper.ShowError(ex);
+                return pageHost.Controls.OfType<PageBase>()
+                    .FirstOrDefault(p => p.Visible);
             }
         }
 
-        private void ApplyPermissions()
+        private void OpenModule(string name)
         {
-            // staff can open the data screens. Only Admin can open Users and Backup.
-            customersButton.Enabled = Session.Can("Read");
-            productsButton.Enabled = Session.Can("Read");
-            salesButton.Enabled = Session.Can("Read");
-            serviceButton.Enabled = Session.Can("Read");
-            reportsButton.Enabled = Session.Can("Read");
-            deletedButton.Enabled = Session.Can("Delete");
-            dataButton.Enabled = Session.Can("Read");
-            usersButton.Enabled = Session.IsAdmin;
-            backupButton.Enabled = Session.IsAdmin;
-        }
+            AppModule module = modules.FirstOrDefault(m => m.Name == name);
 
-        private void CustomersButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Read"), new CustomersForm());
-        }
-
-        private void ProductsButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Read"), new ProductsForm());
-        }
-
-        private void SalesButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Read"), new SalesForm());
-        }
-
-        private void ServiceButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Read"), new ServiceForm());
-        }
-
-        private void ReportsButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Read"), new ReportsForm());
-        }
-
-        private void DeletedButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Delete"), new DeletedRecordsForm());
-        }
-
-        private void DataButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.Can("Read"), new DataTransferForm());
-        }
-
-        private void UsersButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.IsAdmin, new UsersForm());
-        }
-
-        private void BackupButton_Click(object sender, EventArgs e)
-        {
-            OpenForm(Session.IsAdmin, new BackupForm());
-        }
-
-        private void OpenForm(bool allowed, Form form)
-        {
-            if (!allowed)
-            {
-                UiHelper.ShowWarning("You do not have permission for this module.");
-                form.Dispose();
+            if (module == null || (OpenPage != null && !OpenPage.CanLeave()))
                 return;
-            }
 
-            using (form)
+            int from = links.FindIndex(l => l.IsOpen);
+            int to = links.FindIndex(l => l.Name == name);
+
+            foreach (NavLink link in links)
+                link.Select(link.Name == name);
+
+            // The old page stays until the new one is complete.
+            Transition.Run(pageHost, () =>
             {
-                form.ShowDialog(this);
-            }
+                Control[] old = pageHost.Controls.Cast<Control>().ToArray();
+                module.Create().OpenIn(pageHost);
+
+                foreach (Control control in old)
+                    control.Dispose();
+            }, from < 0 ? Slide.None : Transition.Along(from, to, true));
         }
 
-        private void LogOutButton_Click(object sender, EventArgs e)
+        // ---------- Menu ----------
+
+        private void ToggleMenu()
         {
-            this.DialogResult = DialogResult.Retry;
+            Transition.Run(this, () => ShowMenu(!menuOpen));
+        }
+
+        // In a narrow window the menu closes by itself; the rail stays.
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+
+            if (menu == null || WindowState == FormWindowState.Minimized)
+                return;
+
+            bool wide = ClientSize.Width >= Sizes.HideMenuBelow;
+            if (wide != wasWide)
+                ShowMenu(wide);
+
+            wasWide = wide;
+        }
+
+        // ---------- Leaving ----------
+
+        // OK tells the login window to show again. Closing the window with X
+        // ends the program instead.
+        private void SignOut()
+        {
+            if (AskDialog.Ask(this, "Sign out?",
+                "You go back to the sign in window.", "Sign out", false))
+                DialogResult = DialogResult.OK;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+
+            if (e.CloseReason == CloseReason.UserClosing &&
+                OpenPage != null && !OpenPage.CanLeave())
+            {
+                e.Cancel = true;
+                DialogResult = DialogResult.None;
+            }
         }
     }
 }
