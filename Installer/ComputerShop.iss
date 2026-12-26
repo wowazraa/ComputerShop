@@ -4,7 +4,8 @@
 ;           creates the database.
 ; HOW TO:   Build the project as Release, then open this file in Inno Setup 6
 ;           (https://jrsoftware.org) and choose Build, Compile.
-; CONNECTS: LocalDb.iss (SQL Server LocalDB), Database/Install.ps1 (creates the database), App.config
+; CONNECTS: Tools.iss, DiskCheck.iss, LocalDb.iss, Database.iss,
+;           Database/Install.ps1 (creates the database), App.config
 
 #ifndef Build
   #define Build "..\bin\Release\net48"
@@ -12,21 +13,24 @@
 #ifndef Name
   #define Name "Computer Shop"
 #endif
-
+#ifndef Instance
+  #define Instance "ComputerShop"
+#endif
 
 [Setup]
 AppId={#Name}-SalesAndService
 AppName={#Name}
-AppVersion=1.1
+AppVersion=1.2
 AppPublisher=Shahzaib Rehman Khattak and group members
-VersionInfoVersion=1.1.0.0
+VersionInfoVersion=1.2.0.0
 DefaultDirName={localappdata}\Programs\{#Name}
 DisableProgramGroupPage=yes
 ; The program saves pictures in its own folder, so it is installed for one
 ; person and needs no administrator.
 PrivilegesRequired=lowest
 MinVersion=10.0
-ArchitecturesAllowed=x64compatible
+; SQL Server does not run on computers with an ARM processor.
+ArchitecturesAllowed=x64os
 OutputDir=.
 OutputBaseFilename=ComputerShopSetup
 SetupIconFile=..\Assets\app.ico
@@ -51,12 +55,14 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\ComputerShop.exe"; Tasks: deskto
 Filename: "{app}\ComputerShop.exe"; Description: "Start Computer Shop"; Flags: nowait postinstall skipifsilent; Check: DatabaseReady
 
 [Code]
+#include "Tools.iss"
+#include "DiskCheck.iss"
 #include "LocalDb.iss"
 
 var
   KindPage: TInputOptionWizardPage;
   ServerPage: TInputQueryWizardPage;
-  Ready: Boolean;
+  Ready, HasOwnInstance: Boolean;
 
 function DatabaseReady: Boolean;
 begin
@@ -70,7 +76,9 @@ end;
 
 function ServerName: String;
 begin
-  if IsAutomatic then
+  if IsAutomatic and HasOwnInstance then
+    Result := '(localdb)\{#Instance}'
+  else if IsAutomatic then
     Result := '(localdb)\MSSQLLocalDB'
   else
     Result := ServerPage.Values[0];
@@ -90,8 +98,8 @@ begin
     'Where should Computer Shop keep its data?',
     'Automatic is right for most people. It uses the free Microsoft SQL Server ' +
     'LocalDB on this computer. If it is missing, setup downloads it from Microsoft ' +
-    '(61 MB) and Windows asks for permission. By continuing you accept the ' +
-    'Microsoft licence terms for LocalDB.', True, False);
+    '(up to 90 MB) and Windows asks for permission. By continuing you accept the ' +
+    'Microsoft licence terms.', True, False);
   KindPage.Add('Automatic (recommended)');
   KindPage.Add('Use my own SQL Server');
 
@@ -142,42 +150,21 @@ begin
   try
     if (PageID = ServerPage.ID) and not IsAutomatic then
       Result := CheckServer
-    else if (PageID = wpReady) and IsAutomatic and not HasLocalDb then
-      Result := InstallLocalDb;
+    else if (PageID = wpReady) and IsAutomatic then
+      Result := InstallParts;
   finally
     WizardForm.NextButton.Enabled := True;
   end;
 end;
 
-procedure WriteConnection;
-var
-  Path: String;
-  Raw: AnsiString;
-  Text: String;
+// The disk setting works after a restart, so setup stops here once.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  Path := ExpandConstant('{app}\ComputerShop.exe.config');
-  LoadStringFromFile(Path, Raw);
-  Text := String(Raw);
-  StringChangeEx(Text, 'Server=localhost;', 'Server=' + ServerName + ';', True);
-  StringChangeEx(Text, 'Database=ComputerShopDB;', 'Database=' + ServerPage.Values[1] + ';', True);
-  SaveStringToFile(Path, AnsiString(Text), False);
+  Result := '';
+  NeedsRestart := RestartForDisk;
+  if RestartForDisk then
+    Result := 'The disk setting is made. Please restart the computer now ' +
+      'and then start this setup again.';
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  Script, Problem: String;
-begin
-  if CurStep <> ssPostInstall then Exit;
-
-  WizardForm.StatusLabel.Caption := 'Creating the database. This can take a minute...';
-  WriteConnection;
-
-  Script := ExpandConstant('{app}\Database\Install.ps1');
-  StringChangeEx(Script, '''', '''''', True);
-  Ready := RunPowerShell('& ''' + Script + ''' -Server ''' + ServerName +
-    ''' -Database ''' + ServerPage.Values[1] + ''' 6>$null', Problem);
-
-  if not Ready then
-    ShowError('The program is installed, but the database could not be created. ' +
-      'Start this setup again after solving this problem:' + #13#10#13#10 + Problem);
-end;
+#include "Database.iss"

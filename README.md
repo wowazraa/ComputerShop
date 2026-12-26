@@ -56,8 +56,8 @@ Server does not have to be installed first.
 | 3    | Start Computer Shop and sign in with a sample account from the table below            |
 
 The setup uses Microsoft SQL Server LocalDB, a free and small version of SQL Server.
-If it is missing, the setup downloads it from Microsoft (61 MB) and Windows asks for
-permission to install it. The database with its sample data is then created
+If it is missing, the setup downloads it from Microsoft (up to 90 MB) and Windows asks
+for permission to install it. Choose Yes. The database with its sample data is then created
 automatically. It is stored on the same computer, so every computer has its own data.
 
 To use an existing SQL Server, select Use my own SQL Server in the setup.
@@ -112,12 +112,15 @@ Open ComputerShop.sln in Visual Studio and press F5.
 
 ## Troubleshooting
 
-| Problem                         | Solution                                                                                                                       |
-|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| The database does not exist yet | Run ComputerShopSetup.exe again. Existing data is kept                                                                         |
-| Cannot reach the database       | Check that SQL Server is running and that the server name in App.config is correct                                             |
-| ClosedXML cannot be found       | Right click the solution in Visual Studio and select Restore NuGet Packages                                                    |
-| Older design is reported        | Choose another database name in the setup, or add -Database "ComputerShop2" to the command and set the same name in App.config |
+| Problem                                | Solution                                                                                                                       |
+|----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| The database does not exist yet        | Run ComputerShopSetup.exe again. Existing data is kept                                                                         |
+| SQL Server LocalDB was not installed   | Run the setup again and choose Yes when Windows asks for permission. An administrator password may be needed                   |
+| LocalDB could not be downloaded        | Check the internet connection and select Install again                                                                         |
+| Setup reports a disk with large blocks | This happens with some new SSDs on Windows 11. Allow the setting, restart the computer and run the setup again                 |
+| Cannot reach the database              | Check that SQL Server is running and that the server name in App.config is correct                                             |
+| ClosedXML cannot be found              | Right click the solution in Visual Studio and select Restore NuGet Packages                                                    |
+| Older design is reported               | Choose another database name in the setup, or add -Database "ComputerShop2" to the command and set the same name in App.config |
 
 ## Database
 

@@ -1,25 +1,25 @@
 // FILE:     Installer/LocalDb.iss
-// PURPOSE:  Downloads and installs SQL Server LocalDB when it is missing, and
-//           runs PowerShell commands for the installer.
+// PURPOSE:  Installs what the database needs and this computer does not have:
+//           SQL Server LocalDB, the Visual C++ runtime, and the disk setting.
 // USED BY:  ComputerShop.iss
+// CONNECTS: DiskCheck.iss, Tools.iss
 
 // The free SQL Server LocalDB 2022, directly from Microsoft.
 #define LocalDbUrl "https://download.microsoft.com/download/3/8/d/38de7036-2433-4207-8eae-06e247e17b25/SqlLocalDB.msi"
 #define LocalDbHash "224d483992ef60368dac70cea174dcfaf43a3ca06ada331c67dc6119a26490f6"
 
+// LocalDB does not start without this runtime, and does not bring it along.
+#define RuntimeUrl "https://download.visualstudio.microsoft.com/download/pr/ced55bd0-7b56-4221-832d-ba87f2f40e8c/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe"
+#define RuntimeHash "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"
+
 var
   DownloadPage: TDownloadWizardPage;
+  RestartForDisk: Boolean;
 
 procedure CreateLocalDbPage;
 begin
   DownloadPage := CreateDownloadPage('Microsoft SQL Server LocalDB',
     'Downloading from Microsoft...', nil);
-end;
-
-procedure ShowError(Text: String);
-begin
-  Log(Text);
-  SuppressibleMsgBox(Text, mbError, MB_OK, IDOK);
 end;
 
 // Version 13 is SQL Server 2016, the oldest one that knows all our commands.
@@ -36,15 +36,27 @@ begin
         Result := True;
 end;
 
+function HasRuntime: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{sysnative}\msvcp140.dll')) and
+    FileExists(ExpandConstant('{sysnative}\vcruntime140.dll')) and
+    FileExists(ExpandConstant('{sysnative}\vcruntime140_1.dll'));
+end;
+
 // Tries three times, because a connection can fail for a moment.
-function DownloadLocalDb: Boolean;
+function DownloadParts: Boolean;
 var
   Attempt: Integer;
   Problem: String;
 begin
-  Result := False;
+  Result := HasLocalDb and HasRuntime;
+  if Result then Exit;
+
   DownloadPage.Clear;
-  DownloadPage.Add('{#LocalDbUrl}', 'SqlLocalDB.msi', '{#LocalDbHash}');
+  if not HasLocalDb then
+    DownloadPage.Add('{#LocalDbUrl}', 'SqlLocalDB.msi', '{#LocalDbHash}');
+  if not HasRuntime then
+    DownloadPage.Add('{#RuntimeUrl}', 'VC_redist.x64.exe', '{#RuntimeHash}');
   DownloadPage.Show;
   try
     for Attempt := 1 to 3 do
@@ -68,48 +80,46 @@ begin
     'connection and select Install again.' + #13#10#13#10 + Problem);
 end;
 
-function InstallLocalDb: Boolean;
+// Changing a setting of Windows needs a clear yes.
+function AskForDisk: Boolean;
+begin
+  Result := IsDiskTooNew and not IsDiskSettingThere and
+    (SuppressibleMsgBox('SQL Server cannot work with the disk of this computer yet, ' +
+      'because the disk reports blocks larger than 4096 bytes.' + #13#10#13#10 +
+      'Microsoft recommends a setting in Windows for this. It needs one restart. ' +
+      'Start this setup again after the restart.' + #13#10#13#10 +
+      'Should setup make this setting?', mbConfirmation, MB_YESNO, IDNO) = IDYES);
+end;
+
+// Everything goes into one command, so Windows asks for permission only once.
+function InstallParts: Boolean;
 var
+  Command: String;
   Code: Integer;
 begin
-  Result := DownloadLocalDb;
+  Result := DownloadParts;
   if not Result then Exit;
 
-  Result := ShellExec('runas', 'msiexec.exe', '/i "' + ExpandConstant('{tmp}\SqlLocalDB.msi') +
-    '" /qb /norestart IACCEPTSQLLOCALDBLICENSETERMS=YES', '', SW_SHOW,
-    ewWaitUntilTerminated, Code) and ((Code = 0) or (Code = 3010));
+  Command := '';
+  if not HasRuntime then
+    Command := Command + ' & "' + ExpandConstant('{tmp}\VC_redist.x64.exe') +
+      '" /install /passive /norestart';
+  if not HasLocalDb then
+    Command := Command + ' & msiexec /i "' + ExpandConstant('{tmp}\SqlLocalDB.msi') +
+      '" /qb /norestart IACCEPTSQLLOCALDBLICENSETERMS=YES';
+  if AskForDisk then
+    Command := Command + ' & ' + DiskCommand;
+  if Command = '' then Exit;
+
+  Log('Command:' + Command);
+  Delete(Command, 1, 3);
+  if not ShellExec('runas', ExpandConstant('{cmd}'), '/c "' + Command + '"', '',
+    SW_SHOWMINIMIZED, ewWaitUntilTerminated, Code) then
+    Log('Not started: ' + SysErrorMessage(Code));
+
+  RestartForDisk := (Pos('{#DiskValue}', Command) > 0) and IsDiskSettingThere;
+  Result := HasRuntime and HasLocalDb;
   if not Result then
     ShowError('SQL Server LocalDB was not installed (code ' + IntToStr(Code) + '). ' +
-      'Select Install again and allow it when Windows asks.');
-end;
-
-// Only signs that a name can have, because both go into a command.
-function IsName(Text, Extra: String): Boolean;
-var
-  I: Integer;
-begin
-  Result := Text <> '';
-  for I := 1 to Length(Text) do
-    if Pos(Lowercase(Text[I]), 'abcdefghijklmnopqrstuvwxyz0123456789_' + Extra) = 0 then
-      Result := False;
-end;
-
-// Runs a command. Problem gets the reason when it fails.
-function RunPowerShell(Command: String; var Problem: String): Boolean;
-var
-  Code, I: Integer;
-  Output: TExecOutput;
-begin
-  Result := ExecAndCaptureOutput('powershell.exe',
-    '-NoProfile -ExecutionPolicy Bypass -Command "try { ' + Command + '; exit 0 } ' +
-    'catch { $_.Exception.GetBaseException().Message; exit 1 }"',
-    '', SW_HIDE, ewWaitUntilTerminated, Code, Output) and (Code = 0);
-
-  Problem := '';
-  for I := 0 to GetArrayLength(Output.StdOut) - 1 do
-    if Trim(Output.StdOut[I]) <> '' then
-    begin
-      Log(Output.StdOut[I]);
-      Problem := Output.StdOut[I];
-    end;
+      'Select Install again and choose Yes when Windows asks for permission.');
 end;
