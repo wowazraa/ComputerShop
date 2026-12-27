@@ -1,329 +1,214 @@
-# Computer Sales and Technical Service Tracking System
+# ComputerShop – Project Report
 
-Course: ____________________
+## 1. Project Overview
 
-Members:
+ComputerShop is a small management system for a computer shop that also provides technical service. It is used to manage customers, products, sales, repair records and employee accounts.
 
-| Member | Name | Student number |
-| --- | --- | --- |
-| Member 1 | ____________________ | ____________________ |
-| Member 2 | ____________________ | ____________________ |
-| Member 3 | ____________________ | ____________________ |
-| Member 4 | ____________________ | ____________________ |
+The project was developed for the Database Management course. It contains a SQL Server database and a C# Windows Forms application.
 
-Department: ____________________
+## 2. Technologies Used
 
-Instructor: ____________________
+- **Database:** Microsoft SQL Server
+- **Application:** C# Windows Forms
+- **Framework:** .NET Framework 4.8
+- **Database connection:** ADO.NET
+- **Report export:** ClosedXML (Excel `.xlsx`)
+- **Data transfer:** CSV import and export
 
-Date: ____________________
+## 3. Main Application Features
 
-## 1. Scenario and requirement analysis
+The application contains the following forms:
 
-A shop sells computers and parts, and it also repairs devices. The program keeps the daily work in SQL Server and shows it in a Windows Forms application.
+- **Login:** Allows users to log in with their accounts.
+- **Main Menu:** Shows the functions available to the logged-in user.
+- **Customers:** Adds, edits, deletes and searches customer records.
+- **Products:** Manages product details, prices and stock quantities.
+- **Sales:** Records sales and updates product stock automatically.
+- **Service Records:** Manages repair information, warranty status, service fees and job status.
+- **Reports:** Displays the five available reports and exports the current report to Excel.
+- **Users:** Allows the administrator to manage user accounts and permissions.
+- **Deleted Records:** Displays archived deleted sales and service records.
+- **Data Transfer:** Imports and exports customer information using CSV files.
+- **Backup:** Provides database backup and restore operations for the administrator.
 
-The shop needs these records:
+## 4. Database Structure
 
-- Customers, with a phone number that can be used only once.
-- Products, with a price and a stock count.
-- Sales. One sale is for one product. The quantity can be more than one. The employee who sold it is stored.
-- Service jobs. The device may not have been bought from this shop, so the device name is ordinary text.
-- A short archive line when a sale or a service job is deleted.
-- Users who can log in, with different rights.
+The database is named **ComputerShopDB** and contains six tables.
 
-A customer, a product, or a user is deleted with `DELETE`. SQL Server blocks that delete when a sale or a service job still uses the row. The Admin account cannot be deleted.
+| Table | Purpose |
+|---|---|
+| `Users` | Stores employee and administrator accounts and their permissions. |
+| `Customers` | Stores customer contact information. |
+| `Products` | Stores product names, categories, brands, prices and stock. |
+| `Sales` | Stores sales, including the customer, product, user, quantity and selling price. |
+| `ServiceRecords` | Stores customer devices, reported faults, warranty details, service fees and status. |
+| `DeletedRecords` | Stores information about deleted sales and service records. |
 
-A sale stores the unit price of that sale. The sales grid and the sales report show quantity times that price. The `Sales` table has no total column.
+### Relationships
 
-Two people are in the sample data. `Admin` can do everything. `staff` can look and add, but cannot update or delete.
+The database uses these one-to-many relationships:
 
-## 2. Entities and relationships
+- One customer can have many sales.
+- One product can appear in many sales.
+- One user can record many sales.
+- One customer can have many service records.
+- One user can handle many service records.
 
-There are six entities.
+`DeletedRecords` does not use foreign keys to the original tables. This allows an archived description to remain after its original record is removed.
 
-| Entity | Meaning |
-| --- | --- |
-| Customer | A person who buys or brings a device |
-| Product | An item the shop sells |
-| User | An employee who logs in |
-| Sale | One sale of one product to one customer, recorded by one user |
-| Service record | One repair job for one customer, received by one user |
-| Deleted record | A text copy of a sale or a service job after it is deleted |
+### Main database rules
 
-Relationships:
+- Primary keys use integer identity columns.
+- Foreign keys connect sales and service records to their related customers, products and users.
+- Customer phone numbers must be unique and contain 11 digits starting with `0`.
+- Product categories are limited to Desktop, Laptop, Component and Peripheral.
+- The combination of product brand and product name must be unique.
+- Product stock cannot be negative.
+- Sale quantity and selling price must be positive.
+- Service status is limited to Waiting, In Progress, Completed and Delivered.
+- A service record under warranty must have a service fee of zero.
+- A delivery date cannot be earlier than the received date.
+- User permissions are checked by the application and have related database constraints.
+- `DeletedRecords.TableName` accepts `Sales` or `ServiceRecords`.
 
-- One customer can have many sales. Each sale has one customer.
-- One product can appear in many sales. Each sale has one product.
-- One user can record many sales. Each sale has one user.
-- One customer can have many service records. Each service record has one customer.
-- One user can receive many service jobs. Each service record has one user.
+## 5. Indexes
 
-`DeletedRecords` has no foreign keys. The original sale or service row is already gone, so a foreign key could not point at it. `TableName` says which table the row came from, and `RecordID` keeps the old id as a number.
+The database contains six explicitly created indexes:
 
-## 3. ER diagram
+| Index | Columns | Purpose |
+|---|---|---|
+| `IX_Customers_Name` | `LastName`, `FirstName` | Helps search customers by name. |
+| `IX_Sales_SaleDate` | `SaleDate` | Helps with date-based sales reports. |
+| `IX_Sales_CustomerID` | `CustomerID` | Helps find sales for a customer. |
+| `IX_Sales_ProductID` | `ProductID` | Helps find sales for a product. |
+| `IX_Service_Status` | `Status` | Helps filter service jobs by status. |
+| `IX_Service_CustomerID` | `CustomerID` | Helps find service jobs for a customer. |
 
-The ER diagram shows the six tables, their columns, primary keys, foreign keys, and the one-to-many relationships.
+Primary key and unique constraints also create supporting indexes in SQL Server.
 
-- `Customers` is related to `Sales` and `ServiceRecords`.
-- `Products` is related to `Sales`.
-- `Users` is related to `Sales` and `ServiceRecords`.
-- `DeletedRecords` stands alone. It keeps a text copy after the original row is deleted.
+## 6. Triggers
 
-The crow's foot is on the many side: `Sales` and `ServiceRecords`. The one side is `Customers`, `Products`, or `Users`.
+The database contains three triggers:
 
-## 4. Mermaid ER diagram
+| Trigger | Type and operation | Purpose |
+|---|---|---|
+| `trg_Sales_Stock` | `FOR INSERT, UPDATE` on `Sales` | Updates product stock when a sale is added or its quantity or product changes. |
+| `trg_Sales_Delete` | `INSTEAD OF DELETE` on `Sales` | Returns the sold quantity to product stock and then deletes the sale. |
+| `trg_Service_Status` | `FOR UPDATE` on `ServiceRecords` | Sets `DeliveryDate` when a service becomes Delivered and clears it when the status changes away from Delivered. |
 
-```mermaid
-erDiagram
-    CUSTOMERS ||--o{ SALES : places
-    PRODUCTS ||--o{ SALES : includes
-    USERS ||--o{ SALES : records
-    CUSTOMERS ||--o{ SERVICE_RECORDS : requests
-    USERS ||--o{ SERVICE_RECORDS : receives
+The sales stock trigger handles the rows affected by an insert or update statement. The sales delete trigger restores the stock for deleted sales.
 
-    CUSTOMERS {
-        int CustomerID PK
-        string FirstName
-        string LastName
-        string Phone
-        string Email
-        string City
-    }
-    PRODUCTS {
-        int ProductID PK
-        string ProductName
-        string Category
-        string Brand
-        decimal UnitPrice
-        int Stock
-    }
-    USERS {
-        int UserID PK
-        string UserName
-        string Password
-        string FullName
-        bit IsAdmin
-        bit CanRead
-        bit CanInsert
-        bit CanUpdate
-        bit CanDelete
-    }
-    SALES {
-        int SaleID PK
-        int CustomerID FK
-        int ProductID FK
-        int UserID FK
-        int Quantity
-        decimal UnitPrice
-        datetime SaleDate
-    }
-    SERVICE_RECORDS {
-        int ServiceID PK
-        int CustomerID FK
-        int UserID FK
-        string DeviceName
-        string SerialNo
-        string FaultDescription
-        bit IsUnderWarranty
-        string Status
-        decimal ServiceFee
-        datetime ReceivedDate
-        datetime DeliveryDate
-    }
-    DELETED_RECORDS {
-        int DeletedID PK
-        string TableName
-        int RecordID
-        string RecordText
-        string DeletedBy
-        datetime DeletedAt
-    }
+## 7. Stored Procedures
+
+The database contains four stored procedures:
+
+| Procedure | Purpose |
+|---|---|
+| `sp_SearchCustomers` | Searches customers by first name, last name, or both. The name parameters are optional. |
+| `sp_SalesReport` | Returns sales for a selected date range, with optional customer first-name and last-name filters. |
+| `sp_DeleteSale` | Saves a sale in `DeletedRecords` and then deletes it. |
+| `sp_DeleteService` | Saves a service record in `DeletedRecords` and then deletes it. |
+
+The delete procedures keep a copy of the selected record before it is removed from its original table.
+
+## 8. Reports and Excel Export
+
+The application provides five reports:
+
+1. **Customer Search:** Searches by first name, last name, or both.
+2. **Sales:** Shows sales for a selected date range and can filter by customer name.
+3. **Service Report:** Filters service records by status and customer name.
+4. **Low Stock:** Shows products at or below the selected stock limit.
+5. **Sales Summary:** Groups sales by product and shows total quantity and revenue for a date range.
+
+Customer Search and Sales use stored procedures. The current report can be exported to an Excel `.xlsx` file using ClosedXML.
+
+## 9. User Accounts and Permissions
+
+The system has administrator and staff accounts. The administrator has full access, including user management and backup/restore.
+
+The `Users` table contains these permission fields:
+
+- `CanRead`
+- `CanInsert`
+- `CanUpdate`
+- `CanDelete`
+
+The application checks permissions when users open forms or perform actions. A staff account only has the permissions assigned by the administrator. Changes to permissions take effect after the user logs in again.
+
+## 10. Deleted Records
+
+When a sale or service record is deleted through the corresponding stored procedure, its information is saved in `DeletedRecords` before the original record is removed. The archive stores the original record ID, table name, record description, username and deletion date. The Deleted Records form displays the archived records. When a sale is deleted, its quantity is returned to product stock by the sales delete trigger.
+
+## 11. CSV Import and Export
+
+The Data Transfer form imports and exports customer information using a semicolon-separated CSV file.
+
+The expected CSV header is:
+
+```text
+FirstName;LastName;Phone;Email;City
 ```
 
-## 5. Relational schema
+Valid imported customer rows are inserted into the `Customers` table in SQL Server. Duplicate or invalid rows are skipped, and the form displays the import result. The export function creates a CSV file containing customer data.
 
-Primary keys are underlined. Foreign keys are marked FK.
+## 12. Database Backup and Restore
 
-**Customers** ( <u>CustomerID</u>, FirstName, LastName, Phone, Email, City )
+The Backup form provides separate Backup and Restore buttons. Backup saves the `ComputerShopDB` database as a `.bak` file. Restore allows the administrator to select a backup file and restore the database. These functions are available to the administrator.
 
-**Products** ( <u>ProductID</u>, ProductName, Category, Brand, UnitPrice, Stock )
+## 13. Database Setup
 
-**Users** ( <u>UserID</u>, UserName, Password, FullName, IsAdmin, CanRead, CanInsert, CanUpdate, CanDelete )
+The project includes SQL scripts for creating the `ComputerShopDB` database and inserting its sample data. To prepare the database:
 
-**Sales** ( <u>SaleID</u>, CustomerID FK, ProductID FK, UserID FK, Quantity, UnitPrice, SaleDate )
+1. Start SQL Server and open SQL Server Management Studio (SSMS).
+2. Connect to the SQL Server instance that will be used by the application.
+3. Open and execute the database creation/setup script included with the project.
+4. If sample data is provided in a separate script, execute it after the setup script.
+5. Confirm that `ComputerShopDB` and its tables have been created.
 
-**ServiceRecords** ( <u>ServiceID</u>, CustomerID FK, UserID FK, DeviceName, SerialNo, FaultDescription, IsUnderWarranty, Status, ServiceFee, ReceivedDate, DeliveryDate )
+The setup script must be run before the sample-data script. Use the exact script names and locations included in the submitted project.
 
-**DeletedRecords** ( <u>DeletedID</u>, TableName, RecordID, RecordText, DeletedBy, DeletedAt )
+## 14. Running the Application
 
-## 6. Normalization
+1. Make sure SQL Server is running and `ComputerShopDB` has been created.
+2. Open the project's solution file (`.sln`) in Visual Studio.
+3. Check the database connection settings in the project's database connection class or configuration file. Set the SQL Server instance name for the computer being used.
+4. Build the solution and run the application.
+5. Log in with an account that exists in the `Users` table.
 
-**First normal form.** Every column holds one value. A sale does not store a list of products in one cell. It stores one `ProductID` and a `Quantity`.
+The application targets .NET Framework 4.8. The computer used to run it must have the required .NET Framework runtime and access to the SQL Server database.
 
-**Second normal form.** Every column depends on the whole primary key. Each table uses one integer primary key, so a column cannot depend on only part of the key.
+## 15. Testing
 
-**Third normal form.** A column depends on the key, not on another non-key column. The city belongs to the customer, so it stays in `Customers`. The product name and the catalog price belong to the product, so they stay in `Products`.
+The team tested the main functions of the application and database. The tested areas included:
 
-`Sales.UnitPrice` is still stored on the sale. When a sale is added, the program writes the current `Products.UnitPrice`. When a sale is updated and the product stays the same, the old sale price stays. If the product changes, the program writes the new product's current price. If the shop changes the catalog price later, an old sale keeps the price that was stored on it. That value is a fact about the sale, so it does not break third normal form. The sales grid and the sales report multiply `Quantity` by `UnitPrice`. There is no `TotalPrice` column to keep in step with those two numbers.
+- Application startup and login.
+- Customer and product management.
+- Sales operations and automatic stock updates.
+- Prevention of sales that would make stock negative.
+- Service record updates, delivery dates and warranty rules.
+- All five reports and Excel export.
+- Customer CSV import and export, including importing the same sample file again.
+- Staff permissions and restricted access to administrator functions.
+- Archiving deleted sales and service records.
+- Database backup and restore.
+- Foreign key restrictions when deleting referenced customers or products.
 
-## 7. Tables
+During a repeated CSV import test, the same sample file was imported again. No new rows were added and eight rows were skipped because they had already been imported.
 
-`Users` stores the login name, the password as plain text, the full name, the admin flag, and four permission bits.
+## 16. Project Files for Submission
 
-`Customers` stores the name, the phone, an optional email, and an optional city.
+The project submission should include:
 
-`Products` stores the name, the category, the brand, the catalog price, and the stock. The category is Desktop, Laptop, Component, or Peripheral.
+- The C# solution and source code files.
+- The SQL database creation and seed data scripts.
+- The ER diagram and database schema.
+- The project report.
+- A sample CSV file and an exported Excel report.
+- Screenshots of the database objects and application forms.
 
-`Sales` stores the customer, the product, the employee, the quantity, the unit price of that sale, and the sale date.
+---
 
-`ServiceRecords` stores the customer, the employee, the device name, an optional serial number, the fault text, the warranty flag, the status, the fee, the received date, and the delivery date. The status is Waiting, In Progress, Completed, or Delivered. A new job starts as Waiting. The Status box is used when a job is updated.
-
-`DeletedRecords` stores the table name (`Sales` or `ServiceRecords`), the old id, a short text, the user name of the person who deleted it, and the time.
-
-## 8. Constraints
-
-- Every table has an identity primary key.
-- Defaults: permission bits and `IsAdmin` are 0, `Stock` is 0, `Quantity` is 1, `SaleDate` and `ReceivedDate` and `DeletedAt` are `GETDATE()`, `Status` is Waiting, `ServiceFee` is 0, `IsUnderWarranty` is 0.
-- `Users.UserName` is unique and at least 3 characters. `Password` is `NVARCHAR(50)` and cannot be empty. `FullName` cannot be empty.
-- Customer first name and last name cannot be empty. Product name and brand cannot be empty. Device name and fault text cannot be empty.
-- If a user is not allowed to read, that user also cannot insert, update, or delete.
-- If `IsAdmin` is 1, all four permission bits are 1.
-- `Customers.Phone` is unique. It must be 11 digits and start with 0.
-- Email may be null. If it is filled in, it must contain `@` and a dot after `@`.
-- City may be null.
-- `Products` cannot repeat the same brand and product name. `UnitPrice` is greater than 0. `Stock` is 0 or more.
-- `Sales.Quantity` is greater than 0. `Sales.UnitPrice` is greater than 0.
-- `ServiceRecords.ServiceFee` is 0 or more. If the job is under warranty, the fee is 0.
-- `DeliveryDate` is null, or it is on or after `ReceivedDate`.
-- `DeletedRecords.TableName` is only `Sales` or `ServiceRecords`.
-- Foreign keys: `Sales` and `ServiceRecords` point at `Customers`, `Products` (sales only), and `Users`.
-
-## 9. Indexes
-
-- `IX_Customers_Name` on `Customers (LastName, FirstName)` for name order and name search.
-- `IX_Sales_SaleDate` on `Sales (SaleDate)` for the date reports.
-- `IX_Sales_CustomerID`, `IX_Sales_ProductID`, and `IX_Sales_UserID` for the foreign keys.
-- `IX_Service_Status` on `ServiceRecords (Status)` for the service report.
-- `IX_Service_CustomerID` and `IX_Service_UserID` for the foreign keys.
-
-The unique phone, the unique user name, and the unique brand plus product name are also indexes.
-
-## 10. Triggers
-
-`trg_Sales_Stock` runs after a sale is inserted or updated. It adds the new quantities and subtracts the old quantities for each product. The net change is applied once, so one command can change more than one sale. A new sale only subtracts, because there is no old row. Changing the quantity or the product is handled by the same net change. `Stock` cannot go below 0 because of the check constraint. If a sale would make the stock negative, SQL Server rejects the save.
-
-`trg_Sales_Delete` runs instead of a delete on `Sales`. It adds the sold quantities back to the products, then deletes the sales. The quantities are summed by `ProductID`. It does not write the archive row.
-
-`trg_Service_Status` runs after an update of `ServiceRecords`. If the status really changed and the new status is Delivered, it sets `DeliveryDate` to `GETDATE()`. If the status changed to anything else, it sets `DeliveryDate` to null. The service screen never writes `DeliveryDate`.
-
-## 11. Procedures and the reports
-
-There are four stored procedures.
-
-`sp_SearchCustomers` takes an optional first name and last name. If a name is empty, the procedure sets it to `''`. Then `LIKE '%'` keeps that part unfiltered. This is the customer search report.
-
-`sp_SalesReport` takes a start date, an end date, and optional first and last names. It lists sales in that date range. The total in the result is `Quantity * UnitPrice`. It is calculated in the query. It is not a column in the table.
-
-`sp_DeleteSale` copies the sale to `DeletedRecords`, then deletes the sale. The delete trigger returns the stock. Both commands run in one transaction. If the sale id does not exist, the procedure stops.
-
-`sp_DeleteService` copies the service job to `DeletedRecords`, then deletes the service job. Both commands run in one transaction. If the service id does not exist, the procedure stops.
-
-The other three reports are ordinary `SELECT` statements in `ReportsForm`:
-
-- Service filters by status, first name, and last name.
-- Low Stock lists products whose stock is less than or equal to the limit.
-- Sales Summary groups by brand and product name between two dates. It shows the number of sales, the total quantity, and the sum of quantity times unit price.
-
-The report screen shows the report list and the filter boxes. Show runs the selected report. Export writes the rows on the screen to an `.xlsx` file with ClosedXML. The sheet has the column names and those rows.
-
-## 12. Authorization
-
-Rights are four bits on `Users`: `CanRead`, `CanInsert`, `CanUpdate`, and `CanDelete`. They are not stored in another table.
-
-`Session.Can` returns true for every action when `IsAdmin` is 1. For anyone else it returns the matching bit that was read at login. A user with no Read right cannot log in.
-
-The menu enables Customers, Products, Sales, Service, Reports, and Data Transfer when the user can read. Deleted Records needs delete permission. Users and Backup are enabled only for an admin.
-
-Each action button is disabled when the right is missing, and the click handler checks the same right again.
-
-`staff` has read and insert. Update, Delete, Deleted Records, Users, and Backup stay disabled. `Admin` has every right.
-
-On the Users screen the Admin account cannot be deleted, and its permission bits cannot be changed. Update does not change the user name. If the password box is empty, the old password stays. If Read is off, Insert, Update, and Delete must also be off. The table `CHECK` rejects any other combination. A repeated user name is rejected. After a row is selected, a new user can still be added by typing a different user name.
-
-## 13. How delete, import, and backup behave
-
-Customer, product, and user Delete runs `DELETE`. If a sale or a service job still uses that row, SQL Server rejects the delete and the screen shows a short warning. The Admin account cannot be deleted.
-
-Deleting a sale runs `sp_DeleteSale`. Deleting a service job runs `sp_DeleteService`. Each procedure inserts one row into `DeletedRecords` and then deletes the business row. `DeletedBy` is the login name. A direct `DELETE` of a sale in SSMS does not write that archive row. The delete trigger still returns the stock.
-
-CSV files use a semicolon. The header must be exactly `FirstName;LastName;Phone;Email;City`. Import needs insert permission. Values are trimmed. An empty email or city is stored as null. Empty lines are ignored. A bad phone, an empty name, a repeated phone, or a broken table rule is skipped. One bad row does not stop the other rows. The message is "X added, Y skipped." If the database connection fails, the import stops and the error is shown. A wrong header imports nothing. Export needs read permission and writes the customers in the same format. `SampleData/customers.csv` has one new valid row, one row with the existing phone `05321110001`, and one row whose phone does not start with 0.
-
-Backup and Restore are for the admin. The program creates `C:\SqlBackup` if it is missing. If the folder cannot be created or SQL Server cannot write the file, the screen shows the error message. The backup command is `BACKUP DATABASE ComputerShopDB TO DISK = @path WITH INIT`. The file name contains the date and time. The database uses the SIMPLE recovery model, so restore does not ask for a log backup.
-
-Restore clears the connection pools, connects to `master`, sets the database to single user with rollback immediate, and runs `RESTORE DATABASE ComputerShopDB FROM DISK = @path WITH REPLACE`. It sets the database back to multi user afterwards. After a successful restore the user must restart the application.
-
-## 14. Screenshots
-
-[Screenshot: Login screen]
-
-[Screenshot: Main menu for Admin]
-
-[Screenshot: Main menu for staff, with Deleted Records, Users, and Backup unavailable]
-
-[Screenshot: Customers screen]
-
-[Screenshot: Products screen]
-
-[Screenshot: Sales screen]
-
-[Screenshot: Service screen, with a delivery date after Delivered]
-
-[Screenshot: Deleted Records screen]
-
-[Screenshot: Users screen]
-
-[Screenshot: Reports screen and the Excel file]
-
-[Screenshot: Data Transfer screen and the import message]
-
-[Screenshot: Backup screen and the backup file name]
-
-## 15. Setup
-
-1. Install SQL Server with the default instance `MSSQLSERVER`, and install SQL Server Management Studio.
-2. If `ComputerShopDB` already exists, drop it first. `01_setup.sql` creates a new database.
-3. Open `Database/01_setup.sql` and execute it. This creates `ComputerShopDB`, the six tables, the indexes, the three triggers, and the four procedures. It also sets the recovery model to SIMPLE.
-4. Open `Database/02_seed.sql` as UTF-8 and execute it. Customer and product ids follow the insert order. Admin is user 1 and staff is user 2. This adds `Admin` / `Admin123!`, `staff` / `1234`, 8 customers, 10 products, 8 sales, and 6 service records. The sale inserts reduce stock through the trigger.
-5. Open `ComputerShop.sln` in Visual Studio.
-6. The project targets .NET Framework 4.8. The connection string is in `App.config`: `Server=localhost;Database=ComputerShopDB;Integrated Security=True;TrustServerCertificate=True`.
-7. Press F5.
-8. Log in as `Admin` with password `Admin123!`, or as `staff` with password `1234`.
-
-## 16. Work division
-
-The four members share the project. Each member can still explain the whole application and the database. Member 1 prepares the full report alone.
-
-| Member | Work |
-| --- | --- |
-| Member 1 | Full written report, ER diagram, screenshots, scenario, schema, `Customers`, `Products`, `Users`, Login, Customers, Products, Users |
-| Member 2 | `Sales`, `ServiceRecords`, the three triggers, Sales, Service, seed sales and service rows |
-| Member 3 | The four procedures, five reports, Excel export, `DeletedRecords`, authorization |
-| Member 4 | CSV import and export, Backup and Restore, setup notes, sample data file |
-
-## 17. Tests
-
-These cases match the current program and database.
-
-| Case | Expected result |
-| --- | --- |
-| Sell 2 pieces of a product with stock 7 | Stock becomes 5 |
-| Change that sale to 5 pieces | Stock becomes 2 |
-| Delete that sale | Stock returns to 7, one row appears in `DeletedRecords` |
-| Sell more pieces than the stock | The save is refused with "Not enough stock." |
-| Add a customer with a phone that already exists | The save is refused with "This phone number is already used." |
-| Sign in as a user with no Read right | The login is refused |
-| Delete a product that has sales | The save is refused with a warning |
-| Set a repair to Delivered | The trigger writes the delivery date |
-| Import `SampleData/customers.csv` | One row is added, the bad rows are skipped |
-| Sign in as `staff` | Update, Delete, Deleted Records, Users, and Backup stay closed |
-
-Known limits: passwords are stored as plain text, because this is a course project. One sale has one product.
+**Project:** ComputerShop – Computer Sales and Technical Service Tracking System  
+**Course:** Database Management  
+**Database:** ComputerShopDB
