@@ -28,7 +28,7 @@ namespace ComputerShop.Forms
 
         private void BuildUI()
         {
-            UiHelper.StyleForm(this, "Reports", 1100, 700);
+            UiHelper.StyleForm(this, "Reports", 1450, 700);
 
             Panel leftPanel = new Panel();
             leftPanel.Dock = DockStyle.Left;
@@ -155,6 +155,7 @@ namespace ComputerShop.Forms
             rightPanel.Padding = new Padding(8, 12, 12, 12);
 
             grid = UiHelper.CreateGrid();
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
             rightPanel.Controls.Add(grid);
 
             this.Controls.Add(rightPanel);

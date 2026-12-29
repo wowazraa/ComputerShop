@@ -203,6 +203,7 @@ namespace ComputerShop.Forms
             grid.Columns["SerialNo"].Visible = false;
             grid.Columns["FaultDescription"].Visible = false;
             grid.Columns["IsUnderWarranty"].Visible = false;
+            grid.Columns["DeviceName"].AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
             selectedId = 0;
             ClearFields();
         }
